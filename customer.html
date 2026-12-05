@@ -335,6 +335,9 @@ h1{font-size:18px} h3{font-size:14px}
 
 /* Rider map selected row */
 .stop-row.selected{border-color:var(--green);box-shadow:0 0 0 2px rgba(20,113,63,.12)}
+
+/* Clickable map rows */
+.stop-row[data-action]{cursor:pointer}
 </style>
 </head>
 <body>
@@ -2315,10 +2318,20 @@ if (typeof document !== "undefined") {
   }
   function routeMapSvg(stops, selectedId) {
     const next = stops.find((c) => !state.todayMarks[c.id]);
-    const px = (c) => 46 + (Number(c.mapX || 50) / 100) * 328;
-    const py = (c) => 48 + (Number(c.mapY || 50) / 100) * 214;
+    const routeNo = (c, fallback) => { const n = state.route.stopIds.indexOf(c.id); return n >= 0 ? n + 1 : fallback + 1; };
+    const mapPoint = (c, i) => {
+      const house = Number((String(c.address || "").match(/House\s+(\d+)/i) || [])[1] || (i + 1));
+      const street = Number((String(c.address || "").match(/Street\s+(\d+)/i) || [])[1] || 1);
+      if (stops.length <= 1) return { x: 120 + ((house * 37 + street * 17) % 240), y: 92 + ((house * 19 + street * 29) % 128) };
+      const n = routeNo(c, i) - 1;
+      const col = n % 15;
+      const row = Math.floor(n / 15) % 5;
+      return { x: 42 + col * 23 + (((house * 7 + street * 3) % 9) - 4), y: 58 + row * 42 + (((house + street * 2) % 9) - 4) };
+    };
+    const px = (c, i = 0) => mapPoint(c, i).x;
+    const py = (c, i = 0) => mapPoint(c, i).y;
     const farm = { x: 46, y: 294 };
-    const pts = [farm, ...stops.map((c) => ({ x: px(c), y: py(c), c }))];
+    const pts = [farm, ...stops.map((c, i) => ({ x: px(c, i), y: py(c, i), c }))];
     const smoothPath = (points) => {
       if (!points.length) return "";
       if (points.length === 1) return `M${points[0].x} ${points[0].y}`;
@@ -2373,10 +2386,10 @@ if (typeof document !== "undefined") {
       <g transform="translate(18 282)"><rect width="74" height="12" rx="3" fill="rgba(255,255,255,.92)" stroke="#d8dee2"/><path d="M6 7 H38" stroke="#40534a" stroke-width="3"/><path d="M38 7 H68" stroke="#aab8ae" stroke-width="3"/><text x="6" y="4" font-size="6" fill="#40534a">0</text><text x="62" y="4" font-size="6" fill="#40534a">500 m</text></g>`;
     const riderPos = (() => {
       if (!stops.length) return farm;
-      if (!next) { const last = stops[stops.length - 1]; return { x: px(last), y: py(last) }; }
+      if (!next) { const last = stops[stops.length - 1]; return { x: px(last, stops.length - 1), y: py(last, stops.length - 1) }; }
       const idx = stops.indexOf(next);
-      const prev = idx > 0 ? { x: px(stops[idx - 1]), y: py(stops[idx - 1]) } : farm;
-      const target = { x: px(next), y: py(next) };
+      const prev = idx > 0 ? { x: px(stops[idx - 1], idx - 1), y: py(stops[idx - 1], idx - 1) } : farm;
+      const target = { x: px(next, idx), y: py(next, idx) };
       return { x: prev.x + (target.x - prev.x) * 0.58, y: prev.y + (target.y - prev.y) * 0.58 };
     })();
     const pins = stops.map((c, i) => {
@@ -2384,20 +2397,20 @@ if (typeof document !== "undefined") {
       const isNext = next && c.id === next.id;
       const fill = m ? (m.status === "delivered" ? "#14713f" : "#b3261e") : (isNext ? "#d97706" : "#5f7f6d");
       const sel = selectedId === c.id;
-      const x = px(c), y = py(c);
+      const x = px(c, i), y = py(c, i); const no = routeNo(c, i); const compact = stops.length > 35; const pr = compact ? 7 : 10;
       const first = c.name.split(" ")[0];
       const status = m ? (m.status === "delivered" ? "Delivered" : "Not at home") : isNext ? "Next stop" : "Pending";
       const labelW = Math.min(126, Math.max(82, 54 + first.length * 5));
       const labelX = Math.min(420 - labelW - 8, Math.max(8, x - labelW / 2));
       const labelY = Math.max(8, y - 46);
-      const label = sel || isNext ? `<g filter="url(#mapShadow)"><rect x="${labelX}" y="${labelY}" width="${labelW}" height="30" rx="8" fill="#ffffff" stroke="#d8dee2"/><text x="${labelX + labelW / 2}" y="${labelY + 13}" text-anchor="middle" font-size="8.5" font-weight="900" fill="#17251d">${i + 1}. ${esc(first)}</text><text x="${labelX + labelW / 2}" y="${labelY + 24}" text-anchor="middle" font-size="7.5" fill="#5f7f6d">${status} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</text></g>` : "";
-      return `<g class="map-pin" data-action="map-stop" data-id="${c.id}" role="button" aria-label="Stop ${i + 1} ${esc(c.name)}">
+      const label = sel || isNext ? `<g filter="url(#mapShadow)"><rect x="${labelX}" y="${labelY}" width="${labelW}" height="30" rx="8" fill="#ffffff" stroke="#d8dee2"/><text x="${labelX + labelW / 2}" y="${labelY + 13}" text-anchor="middle" font-size="8.5" font-weight="900" fill="#17251d">${no}. ${esc(first)}</text><text x="${labelX + labelW / 2}" y="${labelY + 24}" text-anchor="middle" font-size="7.5" fill="#5f7f6d">${status} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</text></g>` : "";
+      return `<g class="map-pin" data-action="map-stop" data-id="${c.id}" role="button" aria-label="Stop ${no} ${esc(c.name)}">
         ${isNext ? `<circle cx="${x}" cy="${y}" r="20" fill="rgba(217,119,6,.16)"><animate attributeName="r" values="15;23;15" dur="1.6s" repeatCount="indefinite"/></circle>` : ""}
         ${sel ? `<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#17251d" stroke-width="2"/>` : ""}
-        <path d="M${x} ${y + 14} C${x - 9} ${y + 2} ${x - 10} ${y - 5} ${x - 10} ${y - 11} A10 10 0 1 1 ${x + 10} ${y - 11} C${x + 10} ${y - 5} ${x + 9} ${y + 2} ${x} ${y + 14}Z" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
-        <circle cx="${x}" cy="${y - 11}" r="6.5" fill="#ffffff"/>
-        <text x="${x}" y="${y - 8}" text-anchor="middle" font-size="8" font-weight="900" fill="${fill}">${i + 1}</text>
-        ${label}<title>${i + 1}. ${esc(c.name)} · ${esc(c.address)}</title></g>`;
+        <path d="M${x} ${y + pr + 4} C${x - pr + 1} ${y + 2} ${x - pr} ${y - 4} ${x - pr} ${y - pr - 1} A${pr} ${pr} 0 1 1 ${x + pr} ${y - pr - 1} C${x + pr} ${y - 4} ${x + pr - 1} ${y + 2} ${x} ${y + pr + 4}Z" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
+        <circle cx="${x}" cy="${y - pr - 1}" r="${compact ? 4.6 : 6.5}" fill="#ffffff"/>
+        <text x="${x}" y="${y - pr + 2}" text-anchor="middle" font-size="${compact ? 5.8 : 8}" font-weight="900" fill="${fill}">${no}</text>
+        ${label}<title>${no}. ${esc(c.name)} · ${esc(c.address)}</title></g>`;
     }).join("");
     return `<div class="map-wrap"><svg class="map-svg" viewBox="0 0 420 330" role="img" aria-label="Realistic route map for Phase 8 delivery stops">
       <defs><linearGradient id="mapLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3ea"/><stop offset="1" stop-color="#e6eee5"/></linearGradient><filter id="mapShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#17251d" flood-opacity="0.16"/></filter></defs>
@@ -2459,10 +2472,10 @@ if (typeof document !== "undefined") {
       </div>`;
     }
     if (riderCat === "map") {
-      const sel = DemoCore.customerById(state, mapStopId) || next || stops[0];
-      const info = sel ? trackingInfo(sel) : null;
       const done = t.deliveredToday + t.notHomeToday;
       const visibleStops = stops.filter((c) => { const m = state.todayMarks[c.id]; return riderMapFilter === "All" || (riderMapFilter === "Next" ? next && next.id === c.id : riderMapFilter === "Pending" ? !m : !!m); });
+      const sel = visibleStops.find((c) => c.id === mapStopId) || visibleStops[0] || next || stops[0];
+      const info = sel ? trackingInfo(sel) : null;
       return `<div class="mcard tracking-card"><div class="panel-head"><h3>Live route map — ${DemoCore.dateLabel(state.route.date)}</h3><span class="spacer"></span><span class="live-badge"><i></i>${state.route.finished ? "Route finished" : state.route.published ? "Live route" : "Preparing"}</span></div>
       <div class="mini-stats" style="margin:0 0 10px">
         <div class="mini-stat"><span>Progress</span><strong>${stops.length ? Math.round((done / stops.length) * 100) : 0}%</strong></div>
@@ -2470,12 +2483,12 @@ if (typeof document !== "undefined") {
         <div class="mini-stat"><span>Next ETA</span><strong>${next ? "7 min" : "Done"}</strong></div>
       </div>
       <div class="progress" style="margin-bottom:10px"><i style="width:${stops.length ? Math.round((done / stops.length) * 100) : 0}%"></i></div>
-      ${routeMapSvg(stops, sel ? sel.id : null)}
-      <div class="filter-chips" style="margin-top:10px">${[["All", "All stops"], ["Next", "Next"], ["Pending", "Pending"], ["Done", "Done"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
+      ${routeMapSvg(visibleStops, sel ? sel.id : null)}
+      <div class="filter-chips" style="margin-top:10px">${[["All", "All stops (" + stops.length + ")"], ["Next", "Next (" + (next ? 1 : 0) + ")"], ["Pending", "Pending (" + t.pendingToday + ")"], ["Done", "Done (" + done + ")"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
       <p class="muted" style="margin-top:8px">Tap a pin or stop row to open it. Blue marker is your current rider position on the route.</p></div>
       <div class="mcard"><div class="panel-head"><h3>Admin linked</h3><span class="spacer"></span><span class="live-badge"><i></i>Connected</span></div><p class="muted">Your route comes from Admin. Delivered / Not at home marks update Admin Tracking, the customer bill and customer notification. Requests and new locations go to Admin for reply/approval.</p><div class="stop-actions"><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="requests">Requests</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="addloc">Add location</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="notifications">Notifications</button></div></div>
       ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.address)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
-      ${sel ? `<div class="mcard"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
+      ${sel ? `<div class="mcard" id="selectedStopPanel"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>
         <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Stops ahead</span><strong>${info.ahead}</strong></div></div>
         ${trackingTimeline(sel)}
@@ -2905,7 +2918,7 @@ if (typeof document !== "undefined") {
     "clear-customer-filters": () => { custSearch = ""; custSlot = "All"; custStatus = "All"; render(); },
     "track-rider": (el) => { trackRiderId = el.dataset.id; render(); },
     "track-customer": (el) => { trackCustomerId = el.dataset.id; mapStopId = el.dataset.id; render(); },
-    "rider-map-filter": (el) => { riderMapFilter = el.dataset.filter; render(); },
+    "rider-map-filter": (el) => { riderMapFilter = el.dataset.filter; mapStopId = null; render(); },
     "toggle-customer-active": (el) => { const c = DemoCore.customerById(state, el.dataset.id); DemoCore.editCustomer(state, el.dataset.id, { active: !c.active }); save(); render(); toast(c.active ? "Plan paused for " + c.name + "." : "Plan resumed for " + c.name + "."); },
     "select-product": (el) => { selectedProductId = el.dataset.id; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
     "clear-product": () => { selectedProductId = null; render(); },
@@ -2992,7 +3005,7 @@ if (typeof document !== "undefined") {
     "cust-resume": () => { try { DemoCore.resumeDeliveries(state, myCustomer().id); save(); render(); toast(state.settings.monitoringPhase === false ? "Deliveries resumed." : "Resume saved. The farm will confirm shortly."); } catch (err) { toast(err.message); } },
     "cust-complaint": (el) => { navigateWithOpening(() => { requestPreset = { type: "Complaint", deliveryId: el.dataset.id }; custCat = "requests"; }); },
     "cust-print-bill": () => { const c = myCustomer(); const inv = state.invoices.find((i) => i.customerId === c.id) || { id: "INV-" + c.id, customerId: c.id }; printHtml = invoiceDetailHtml(inv); render(); },
-    "map-stop": (el) => { mapStopId = el.dataset.id; render(); },
+    "map-stop": (el) => { mapStopId = el.dataset.id; render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "rider-day": (el) => { riderDay = el.dataset.date; render(); },
     "read-note": (el) => { DemoCore.markNotificationRead(state, el.dataset.id); save(); render(); },
   };

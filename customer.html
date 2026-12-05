@@ -1319,6 +1319,7 @@ if (typeof document !== "undefined") {
   let trackRiderId = "All", trackCustomerId = null, trackCustSearch = "";
   let riderMapFilter = "All";
   let riderDay = DemoCore.todayKey();
+  let riderHistorySelected = false;
   let mapStopId = null;
   let custHistFilter = "All";
   let custCalDate = null;
@@ -1371,6 +1372,7 @@ if (typeof document !== "undefined") {
     if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
     if (work.mapStopId) mapStopId = work.mapStopId;
     if (work.riderDay) riderDay = work.riderDay;
+    if (work.riderHistorySelected) riderHistorySelected = true;
     if (work.custHistFilter) custHistFilter = work.custHistFilter;
     if (work.custCalDate) custCalDate = work.custCalDate;
     if (work.routeSlot) routeSlot = work.routeSlot;
@@ -1423,7 +1425,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, custTemplateActive, riderTemplateActive, riderStopActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, custTemplateActive, riderTemplateActive, riderStopActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, riderHistorySelected, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1499,7 +1501,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custTemplateActive = null; riderTemplateActive = null; riderStopActionActive = null; custCalDate = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custTemplateActive = null; riderTemplateActive = null; riderStopActionActive = null; riderHistorySelected = false; custCalDate = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2689,17 +2691,17 @@ if (typeof document !== "undefined") {
       const pendingCount = dayStops.filter((d) => d.status === "pending").length;
       const dayLitres = dayStops.filter((d) => d.status === "delivered").reduce((s, d) => s + Number(d.litres || 0), 0);
       const dayAmount = dayStops.reduce((s, d) => s + Number(d.charge || 0), 0);
-      return `<div class="mcard"><div class="panel-head"><h3>Delivery history</h3><span class="spacer"></span><button type="button" class="btn small ghost qa-clear ${riderDay !== DemoCore.todayKey() ? "is-on" : ""}" data-action="rider-clear-history">Clear</button></div>
-      ${series.map((d) => `<div class="hist-row ${riderDay === d.date ? "selected" : ""}"><div class="grow"><strong>${DemoCore.dateLabel(d.date)}</strong><small>${d.litres} L delivered</small></div><span class="badge ok">${d.delivered} delivered</span><span class="badge bad">${d.notHome} not home</span><button type="button" class="btn small ${riderDay === d.date ? "" : "ghost"}" data-action="rider-day" data-date="${d.date}">${riderDay === d.date ? "Viewing" : "View"}</button></div>`).join("")}
+      return `<div class="mcard" id="riderHistoryList"><h3>Delivery history</h3>
+      ${series.map((d) => `<div class="hist-row ${riderHistorySelected && riderDay === d.date ? "selected" : ""}"><div class="grow"><strong>${DemoCore.dateLabel(d.date)}</strong><small>${d.litres} L delivered</small></div><span class="badge ok">${d.delivered} delivered</span><span class="badge bad">${d.notHome} not home</span><button type="button" class="btn small ${riderHistorySelected && riderDay === d.date ? "" : "ghost"}" data-action="rider-day" data-date="${d.date}">${riderHistorySelected && riderDay === d.date ? "Viewing" : "View"}</button></div>`).join("")}
       </div>
-      <div class="mcard" id="riderHistoryDetail"><div class="panel-head"><h3>${DemoCore.dateLabel(riderDay)} details</h3><span class="spacer"></span><button type="button" class="btn small ghost qa-clear ${riderDay !== DemoCore.todayKey() ? "is-on" : ""}" data-action="rider-clear-history">Clear</button></div>
+      ${riderHistorySelected ? `<div class="mcard" id="riderHistoryDetail"><div class="panel-head"><h3>${DemoCore.dateLabel(riderDay)} details</h3><span class="spacer"></span><button type="button" class="btn small ghost qa-clear is-on" data-action="rider-clear-history">Clear</button></div>
       <div class="bill-lines"><div class="bl"><span>Delivered</span><strong>${deliveredCount} stops · ${dayLitres} L</strong></div><div class="bl"><span>Not home</span><strong>${notHomeCount} stops</strong></div>${pendingCount ? `<div class="bl"><span>Pending</span><strong>${pendingCount} stops</strong></div>` : ""}<div class="bl"><span>Amount</span><strong>${M(dayAmount)}</strong></div></div>
       <h3 style="margin-top:14px">Delivered orders (${deliveredOrders.length})</h3>
       ${deliveredOrders.length ? deliveredOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge ok">Delivered</span><strong class="num">${M(d.charge)}</strong></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("") : '<p class="muted">No delivered orders for this day.</p>'}
       ${notHomeOrders.length ? `<h3 style="margin-top:14px">Not home orders (${notHomeOrders.length})</h3>${notHomeOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge bad">Not at home</span><strong class="num">Rs 0</strong></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("")}` : ""}
       ${pendingOrders.length ? `<h3 style="margin-top:14px">Pending orders (${pendingOrders.length})</h3>${pendingOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge grey">Pending</span></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("")}` : ""}
       ${dayStops.length ? "" : '<p class="muted">No deliveries recorded for this day.</p>'}
-      </div>`;
+      </div>` : `<div class="mcard"><p class="muted">Tap View on a day to open its delivered orders.</p></div>`}`;
     }
     if (riderCat === "addloc") {
       const mine = state.pendingLocations.filter((l) => l.source === "Rider");
@@ -3234,8 +3236,8 @@ if (typeof document !== "undefined") {
     "map-stop": (el) => { mapStopId = el.dataset.id; render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "map-pin-google": (el) => { const c = DemoCore.customerById(state, el.dataset.id); mapStopId = el.dataset.id; trackCustomerId = el.dataset.id; if (c) window.open(googleMapsUrl(c), "_blank", "noopener"); render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "rider-google": () => { window.open(riderLiveInfo().googleUrl, "_blank", "noopener"); },
-    "rider-day": (el) => { riderDay = el.dataset.date; render(); scrollToViewPanel($("#riderHistoryDetail")); },
-    "rider-clear-history": () => { riderDay = DemoCore.todayKey(); render(); scrollToViewPanel($("#riderHistoryDetail")); },
+    "rider-day": (el) => { riderDay = el.dataset.date; riderHistorySelected = true; render(); scrollToViewPanel($("#riderHistoryDetail")); },
+    "rider-clear-history": () => { riderHistorySelected = false; riderDay = DemoCore.todayKey(); render(); scrollToViewPanel($("#riderHistoryList")); },
     "read-note": (el) => { DemoCore.markNotificationRead(state, el.dataset.id); save(); render(); },
   };
   document.addEventListener("click", (e) => {

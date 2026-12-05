@@ -300,12 +300,9 @@ body::-webkit-scrollbar{width:9px}
 body::-webkit-scrollbar-thumb{background:var(--green);border-radius:999px}
 body::-webkit-scrollbar-track{background:transparent}
 .phone{position:relative;height:min(760px,calc(100dvh - 86px));min-height:560px}
-.phone-body{scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--green) transparent;padding-right:18px}
-.phone-body::-webkit-scrollbar{width:8px}
-.phone-body::-webkit-scrollbar-thumb{background:var(--green);border-radius:999px}
-.phone-body::-webkit-scrollbar-track{background:transparent}
-.scroll-rail{position:absolute;top:76px;right:5px;bottom:72px;width:6px;border-radius:999px;background:rgba(20,113,63,.16);z-index:6;cursor:pointer}
-.scroll-rail span{display:block;width:100%;height:48px;border-radius:999px;background:var(--green);opacity:.9}
+.phone-body{scrollbar-width:none;padding-right:14px}
+.phone-body::-webkit-scrollbar{display:none}
+.scroll-rail{display:none}
 .bottom-nav{box-shadow:0 -6px 20px rgba(14,77,46,.08)}
 .quick-actions .btn{background:#fff;color:var(--green-dark);border-color:#c4d6c9}
 .quick-actions .btn:hover{background:var(--green-soft)}
@@ -314,7 +311,6 @@ body::-webkit-scrollbar-track{background:transparent}
 @media (max-width:760px){
   .phone-wrap{padding:0}
   .phone{height:calc(100dvh - 38px);min-height:0;border:0;border-radius:0}
-  .scroll-rail{top:72px;bottom:66px}
 }
 
 .map-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#edf2ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
@@ -1298,6 +1294,7 @@ if (typeof document !== "undefined") {
   let riderCat = "today";
   let custCat = "home";
   let quickActionActive = null;
+  let trackingActionActive = null;
   let drawerOpen = false;
   let selectedCustomerId = state.customers[0]?.id;
   let selectedProductId = null;
@@ -1348,6 +1345,7 @@ if (typeof document !== "undefined") {
     if (work.riderCat) riderCat = work.riderCat;
     if (work.custCat) custCat = work.custCat;
     if (work.quickActionActive) quickActionActive = work.quickActionActive;
+    if (work.trackingActionActive) trackingActionActive = work.trackingActionActive;
     if (work.selectedCustomerId) selectedCustomerId = work.selectedCustomerId;
     if (work.selectedProductId) selectedProductId = work.selectedProductId;
     if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
@@ -1374,6 +1372,7 @@ if (typeof document !== "undefined") {
       if (ui.riderCat) riderCat = ui.riderCat;
       if (ui.custCat) custCat = ui.custCat;
       if (ui.quickActionActive) quickActionActive = ui.quickActionActive;
+      if (ui.trackingActionActive) trackingActionActive = ui.trackingActionActive;
       if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
     }
   } catch { /* fresh session */ }
@@ -1399,7 +1398,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1475,7 +1474,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2452,7 +2451,7 @@ if (typeof document !== "undefined") {
       ${trackingTimeline(c)}
       ${(() => { const live = riderLiveInfo(); return `<div class="notice" style="margin-top:10px"><strong>Rider live status:</strong> ${live.delayed ? "Rider delayed — Admin can see this delay in Tracking." : info.mark ? "Delivery completed for today." : "Rider is on route."} Heading to ${esc(live.heading)}. Last update ${esc(live.lastUpdate)}. Stops before you: ${info.ahead}.</div>`; })()}
       <p class="muted">Rider: ${esc(rider.name || "Farm rider")} · ${esc(rider.vehicle || "Delivery bike")} · ${esc(c.slot)} delivery. You will get an app and WhatsApp update when your milk is delivered.</p>
-      <div class="stop-actions"><a class="btn small" href="tel:${esc(String(rider.phone || "").replace(/[^0-9+]/g, ""))}">Call rider</a><a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". Please update me about today's milk delivery.")}">WhatsApp farm</a><button type="button" class="btn small ghost" data-action="rider-google">Open rider location</button><button type="button" class="btn small ghost" data-action="cust-cat" data-cat="requests">Need help</button></div>
+      <div class="stop-actions quick-actions tracking-actions"><a class="btn small ghost ${trackingActionActive === "call" ? "qa-active" : ""}" data-ta="call" href="tel:${esc(String(rider.phone || "").replace(/[^0-9+]/g, ""))}">Call rider</a><a class="btn small ghost ${trackingActionActive === "whatsapp" ? "qa-active" : ""}" target="_blank" rel="noopener" data-ta="whatsapp" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". Please update me about today's milk delivery.")}">WhatsApp farm</a><button type="button" class="btn small ghost ${trackingActionActive === "location" ? "qa-active" : ""}" data-action="rider-google" data-ta="location">Open rider location</button><button type="button" class="btn small ghost ${trackingActionActive === "help" ? "qa-active" : ""}" data-action="cust-cat" data-cat="requests" data-ta="help">Need help</button><button type="button" class="btn small ghost qa-clear ${trackingActionActive ? "is-on" : ""}" data-action="cust-clear-tracking">Clear</button></div>
     </div>`;
   }
   function routeMapSvg(stops, selectedId, options = {}) {
@@ -2754,7 +2753,6 @@ if (typeof document !== "undefined") {
         <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
       </div></div>
       <div class="phone-body">${riderBody()}</div>
-      <div class="scroll-rail" aria-hidden="true"><span></span></div>
       <nav class="bottom-nav" aria-label="Rider categories">
         ${[["today", "⌂", "Today"], ["map", "◎", "Map"], ["history", "☰", "History"], ["requests", "✉", "Requests"]].map(([id, ic, l]) => `<button type="button" class="${riderCat === id ? "active" : ""}" data-action="rider-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
         <button type="button" class="${riderCat === "profile" ? "active" : ""}" data-action="rider-cat" data-cat="profile"><span class="ic">◉</span>Profile</button>
@@ -2973,7 +2971,6 @@ if (typeof document !== "undefined") {
         <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
       </div></div>
       <div class="phone-body">${custBody()}</div>
-      <div class="scroll-rail" aria-hidden="true"><span></span></div>
       <nav class="bottom-nav" aria-label="Customer categories">
         ${[["home", "⌂", "Home"], ["deliveries", "☰", "Deliveries"], ["bill", "▤", "Bill"], ["requests", "✉", "Requests"]].map(([id, ic, l]) => `<button type="button" class="${custCat === id ? "active" : ""}" data-action="cust-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
         <button type="button" class="${custCat === "profile" ? "active" : ""}" data-action="cust-cat" data-cat="profile"><span class="ic">◉</span>Profile</button>
@@ -3062,6 +3059,7 @@ if (typeof document !== "undefined") {
     "rider-cat": (el) => { navigateWithOpening(() => { riderCat = el.dataset.cat; }); },
     "cust-cat": (el) => { navigateWithOpening(() => { custCat = el.dataset.cat; }); },
     "cust-clear-quick": () => { quickActionActive = null; render(); },
+    "cust-clear-tracking": () => { trackingActionActive = null; render(); },
     "preview-rider-tab": (el) => { navigateWithOpening(() => { previewRiderTab = el.dataset.tab; }); },
     "preview-cust-tab": (el) => { navigateWithOpening(() => { previewCustTab = el.dataset.tab; }); },
     "goto-customer": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "customers"; }); },
@@ -3178,6 +3176,8 @@ if (typeof document !== "undefined") {
   document.addEventListener("click", (e) => {
     const qa = e.target.closest("[data-qa]");
     if (qa && !sessionExpired) { quickActionActive = qa.dataset.qa; persistUi(); }
+    const ta = e.target.closest("[data-ta]");
+    if (ta && !sessionExpired) { trackingActionActive = ta.dataset.ta; persistUi(); }
     const el = e.target.closest("[data-action]");
     if (sessionExpired) {
       if (loginPromptOpen && e.target.closest(".expired-box")) {

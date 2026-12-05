@@ -19,6 +19,9 @@ html,body{max-width:100%;overflow-x:hidden}img,video,canvas,svg{max-width:100%}.
 .sideBackdrop{position:fixed;inset:0;background:rgba(8,30,20,.45);z-index:65;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s ease}
 .sideBackdrop.open{opacity:1;visibility:visible}
 @media(min-width:901px){.sideBackdrop,.sideClose{display:none!important}.layout{grid-template-columns:270px 1fr}.side{position:sticky;transform:none;width:auto}}
+
+/* Sidebar scrolls with page on desktop */
+@media(min-width:901px){.layout{align-items:stretch}.side{position:static!important;height:auto!important;min-height:100%;overflow:visible!important}}
 </style></head><body>
 <div class="lock" id="lockScreen"><div class="lockCard"><div class="lockLabel">ADMIN PORTAL</div><h1>Ameer Hamza Dairy Farm</h1><p class="muted" id="lockText">Enter admin password to open the portal.</p><input class="field" id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password"><div class="error" id="lockError"></div><button class="btn" id="unlockBtn" type="button" style="width:100%">Open Admin Portal</button></div></div>
 <div class="layout hidden" id="app"><div class="sideBackdrop" id="sideBackdrop"></div><aside class="side" id="sidebar"><button class="sideClose" id="sideClose" type="button" aria-label="Close menu">×</button><div class="brand">Ameer Hamza Dairy Farm<span>Admin Portal</span></div><nav class="menu" id="menu">

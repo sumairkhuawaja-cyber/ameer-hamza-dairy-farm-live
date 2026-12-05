@@ -1316,7 +1316,7 @@ if (typeof document !== "undefined") {
   let custSearch = "", custSlot = "All", custStatus = "All";
   let routeSlot = "All";
   let trackFilter = "All";
-  let trackRiderId = "All", trackCustomerId = null, trackCustSearch = "";
+  let trackRiderId = null, trackCustomerId = null, trackCustSearch = "";
   let riderMapFilter = "All";
   let riderDay = DemoCore.todayKey();
   let riderHistorySelected = false;
@@ -1786,7 +1786,7 @@ if (typeof document !== "undefined") {
   function adminTracking() {
     const t = DemoCore.totals(state);
     const routeRider = state.riders.find((r) => r.id === state.route.riderId) || state.riders[0];
-    const selectedRider = trackRiderId === "All" ? routeRider : (state.riders.find((r) => r.id === trackRiderId) || routeRider);
+    const selectedRider = !trackRiderId ? null : trackRiderId === "All" ? routeRider : (state.riders.find((r) => r.id === trackRiderId) || routeRider);
     const stops = selectedRider && selectedRider.id === state.route.riderId ? state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean) : [];
     const visibleStops = stops.filter((c) => !trackCustSearch || (c.name + " " + c.phone + " " + c.address + " " + c.area).toLowerCase().includes(trackCustSearch.toLowerCase()));
     const sel = DemoCore.customerById(state, trackCustomerId) || DemoCore.customerById(state, mapStopId) || stops.find((c) => !state.todayMarks[c.id]) || stops[0];
@@ -1810,7 +1810,7 @@ if (typeof document !== "undefined") {
         <div class="filter-chips" role="group" aria-label="Select rider"><span class="filter-label">Rider</span><button type="button" class="chip ${trackRiderId === "All" ? "active" : ""}" data-action="track-rider" data-id="All">All riders</button>${state.riders.map((r) => `<button type="button" class="chip ${trackRiderId === r.id ? "active" : ""}" data-action="track-rider" data-id="${r.id}">${esc(r.name)}</button>`).join("")}</div>
         <input class="inp" id="trackCustSearch" placeholder="Search tracked customer…" value="${esc(trackCustSearch)}" aria-label="Search tracked customer">
       </div>
-      ${stops.length ? `<div class="grid-2">
+      ${!selectedRider ? '<p class="muted">Select a rider above to open the tracking map and rider card.</p>' : stops.length ? `<div class="grid-2">
         <div>${routeMapSvg(stops, sel ? sel.id : null)}
           <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>Customer</th><th>Status</th><th class="num">Litres</th></tr></thead><tbody>
           ${visibleStops.slice(0, 18).map((c) => { const m = state.todayMarks[c.id]; const idx = stops.indexOf(c) + 1; return `<tr class="clickable ${sel && sel.id === c.id ? "selected" : ""}" data-action="track-customer" data-id="${c.id}"><td>${idx}</td><td><strong>${esc(c.name)}</strong><div class="muted">${esc(c.address)}</div></td><td>${m ? statusBadge(m.status) : (info && info.next && info.next.id === c.id ? '<span class="badge warn">Next</span>' : '<span class="badge grey">Pending</span>')}</td><td class="num">${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</td></tr>`; }).join("")}

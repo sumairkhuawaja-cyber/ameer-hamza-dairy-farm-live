@@ -332,6 +332,9 @@ h1{font-size:18px} h3{font-size:14px}
 
 /* Filter labels */
 .filter-label{font-size:11px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+
+/* Rider map selected row */
+.stop-row.selected{border-color:var(--green);box-shadow:0 0 0 2px rgba(20,113,63,.12)}
 </style>
 </head>
 <body>
@@ -1256,6 +1259,7 @@ if (typeof document !== "undefined") {
   let routeSlot = "All";
   let trackFilter = "All";
   let trackRiderId = "All", trackCustomerId = null, trackCustSearch = "";
+  let riderMapFilter = "All";
   let riderDay = DemoCore.todayKey();
   let mapStopId = null;
   let custHistFilter = "All";
@@ -2452,17 +2456,34 @@ if (typeof document !== "undefined") {
       </div>`;
     }
     if (riderCat === "map") {
-      const sel = DemoCore.customerById(state, mapStopId) || next;
-      return `<div class="mcard"><h3>Route map — ${DemoCore.dateLabel(state.route.date)}</h3>
+      const sel = DemoCore.customerById(state, mapStopId) || next || stops[0];
+      const info = sel ? trackingInfo(sel) : null;
+      const done = t.deliveredToday + t.notHomeToday;
+      const visibleStops = stops.filter((c) => { const m = state.todayMarks[c.id]; return riderMapFilter === "All" || (riderMapFilter === "Next" ? next && next.id === c.id : riderMapFilter === "Pending" ? !m : !!m); });
+      return `<div class="mcard tracking-card"><div class="panel-head"><h3>Live route map — ${DemoCore.dateLabel(state.route.date)}</h3><span class="spacer"></span><span class="live-badge"><i></i>${state.route.finished ? "Route finished" : state.route.published ? "Live route" : "Preparing"}</span></div>
+      <div class="mini-stats" style="margin:0 0 10px">
+        <div class="mini-stat"><span>Progress</span><strong>${stops.length ? Math.round((done / stops.length) * 100) : 0}%</strong></div>
+        <div class="mini-stat"><span>Done</span><strong>${done}/${stops.length}</strong></div>
+        <div class="mini-stat"><span>Next ETA</span><strong>${next ? "7 min" : "Done"}</strong></div>
+      </div>
+      <div class="progress" style="margin-bottom:10px"><i style="width:${stops.length ? Math.round((done / stops.length) * 100) : 0}%"></i></div>
       ${routeMapSvg(stops, sel ? sel.id : null)}
-      <div class="filter-chips" style="margin-top:10px"><span class="chip active">${stops.length} stops</span><span class="chip">${t.deliveredToday} delivered</span><span class="chip">${t.pendingToday} left</span>${next ? `<span class="chip">Next: ${esc(next.name)}</span>` : ""}</div>
-      <p class="muted" style="margin-top:8px">Tap a numbered pin to open that stop. The green line is today's delivery route from the farm.</p></div>
-      ${sel ? `<div class="mcard"><h3>Stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
+      <div class="filter-chips" style="margin-top:10px">${[["All", "All stops"], ["Next", "Next"], ["Pending", "Pending"], ["Done", "Done"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
+      <p class="muted" style="margin-top:8px">Tap a pin or stop row to open it. Blue marker is your current rider position on the route.</p></div>
+      ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.address)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
+      ${sel ? `<div class="mcard"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>
+        <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Stops ahead</span><strong>${info.ahead}</strong></div></div>
+        ${trackingTimeline(sel)}
         ${sel.deliveryNote ? `<p class="muted">Customer note: ${esc(sel.deliveryNote)}</p>` : ""}
         <div class="stop-actions">${stopActions(sel, true)}
         <a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a>
-        <a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div></div>` : ""}`;
+        <a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div></div>` : ""}
+      <div class="mcard"><h3>Route stops</h3>
+      ${visibleStops.slice(0, 24).map((c) => { const m = state.todayMarks[c.id]; const idx = stops.indexOf(c) + 1; return `<div class="stop-row ${m ? (m.status === "delivered" ? "done" : "missed") : next && c.id === next.id ? "next" : ""} ${sel && sel.id === c.id ? "selected" : ""}" data-action="map-stop" data-id="${c.id}" role="button" tabindex="0"><span class="stop-no">${idx}</span><div class="stop-main"><strong>${esc(c.name)}</strong><small>${esc(c.address)} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L · ${esc(c.slot)}</small><div>${m ? statusBadge(m.status) : (next && next.id === c.id ? '<span class="badge warn">Next</span>' : '<span class="badge grey">Pending</span>')}</div></div></div>`; }).join("") || '<p class="muted">No stops in this filter.</p>'}
+      ${visibleStops.length > 24 ? '<p class="muted" style="margin-top:8px">Showing first 24 stops in this filter.</p>' : ""}
+      </div>
+      <div class="mcard"><h3>Stock on route</h3><div class="bill-lines"><div class="bl"><span>Issued</span><strong>${state.stock.issued} L</strong></div><div class="bl"><span>Delivered</span><strong>${t.deliveredLitresToday} L</strong></div><div class="bl"><span>Balance</span><strong>${t.stockVariance} L</strong></div></div></div>`;
     }
     if (riderCat === "history") {
       const series = DemoCore.dailySeries(state, 7).reverse();
@@ -2880,6 +2901,7 @@ if (typeof document !== "undefined") {
     "clear-customer-filters": () => { custSearch = ""; custSlot = "All"; custStatus = "All"; render(); },
     "track-rider": (el) => { trackRiderId = el.dataset.id; render(); },
     "track-customer": (el) => { trackCustomerId = el.dataset.id; mapStopId = el.dataset.id; render(); },
+    "rider-map-filter": (el) => { riderMapFilter = el.dataset.filter; render(); },
     "toggle-customer-active": (el) => { const c = DemoCore.customerById(state, el.dataset.id); DemoCore.editCustomer(state, el.dataset.id, { active: !c.active }); save(); render(); toast(c.active ? "Plan paused for " + c.name + "." : "Plan resumed for " + c.name + "."); },
     "select-product": (el) => { selectedProductId = el.dataset.id; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
     "clear-product": () => { selectedProductId = null; render(); },

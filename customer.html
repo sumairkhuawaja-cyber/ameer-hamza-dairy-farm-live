@@ -1354,7 +1354,7 @@ if (typeof document !== "undefined") {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-slash" d="M4 4l16 16"/></svg>`;
   }
   function passwordField(label, name, attrs = "") {
-    return `<label class="f">${label}<span class="pw-wrap"><input name="${name}" type="password" ${attrs}><button type="button" class="pw-eye" data-action="toggle-pw" aria-label="Show password" aria-pressed="false">${eyeSvg()}</button></span></label>`;
+    return `<label class="f">${label}<span class="pw-wrap"><input name="${name}" type="password" autocomplete="new-password" readonly data-no-autofill="1" ${attrs}><button type="button" class="pw-eye" data-action="toggle-pw" aria-label="Show password" aria-pressed="false">${eyeSvg()}</button></span></label>`;
   }
   let openingTimer = null;
   function showOpening() { const o = $("#openingOverlay"); if (o) o.hidden = false; }
@@ -1373,7 +1373,20 @@ if (typeof document !== "undefined") {
     }, 360);
   }
   let revealObserver = null;
+  function guardPasswordAutofill() {
+    document.querySelectorAll('#app input[data-no-autofill]').forEach((input) => {
+      input.value = "";
+      input.setAttribute("autocomplete", "new-password");
+      input.readOnly = true;
+      input.addEventListener("focus", () => {
+        input.readOnly = false;
+        setTimeout(() => { if (!input.dataset.touched) input.value = ""; }, 60);
+      });
+      input.addEventListener("input", () => { input.dataset.touched = "1"; });
+    });
+  }
   function setupReveal() {
+    guardPasswordAutofill();
     const els = [...document.querySelectorAll("#app .panel,#app .mcard,#app .stat-strip,#app .mini-stats,#app .notice,#app .detail-grid > *,#app .grid-2 > *,#app .grid-3 > *")];
     if (!els.length) return;
     els.forEach((el) => el.classList.add("reveal"));

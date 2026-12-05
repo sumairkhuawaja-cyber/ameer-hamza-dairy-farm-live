@@ -140,7 +140,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .toolbar .inp{width:auto}
 .toolbar input.inp{min-width:200px}
-.filter-chips{display:flex;gap:6px;flex-wrap:wrap}
+.filter-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.customer-filter-bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f7faf7}
+.filter-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.filter-group .filter-label{min-width:54px;text-align:right}
+@media(max-width:640px){.filter-group{width:100%}.filter-group .filter-label{min-width:64px;text-align:left}}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;min-height:32px}
 .chip.active{background:var(--green);color:#fff;border-color:var(--green)}
 
@@ -1825,11 +1829,11 @@ if (typeof document !== "undefined") {
     const sel = DemoCore.customerById(state, selectedCustomerId);
     return `${sel ? customerDetail(sel) : ""}
     <section class="panel">
-      <div class="panel-head"><h3>Customers (${rows.length})</h3><span class="spacer"></span>
-      <div class="filter-chips" role="group" aria-label="Filter by delivery time"><span class="filter-label">Time</span>${[["All", "All times"], ["Day", "Day"], ["Evening", "Evening"]].map(([s, label]) => `<button type="button" class="chip ${custSlot === s ? "active" : ""}" data-action="cust-slot" data-slot="${s}">${label}</button>`).join("")}</div>
-      <div class="filter-chips" role="group" aria-label="Filter by balance status"><span class="filter-label">Balance</span>${[["All", "All balances"], ["Outstanding", "Outstanding"], ["Paid", "Paid"], ["Paused", "Paused"]].map(([s, label]) => `<button type="button" class="chip ${custStatus === s ? "active" : ""}" data-action="cust-status" data-status="${s}">${label}</button>`).join("")}</div>
-      <button class="btn small ghost" data-action="clear-customer-filters">Clear filters</button><button class="btn small ghost" data-action="csv-customers">Export CSV</button><button class="btn small ghost" data-action="print-customers">Print list</button></div>
-      <p class="muted" style="margin:0 0 10px">Time filter chooses Day/Evening. Balance filter chooses Outstanding/Paid/Paused. Clear filters turns both off and clears search.</p>
+      <div class="panel-head"><h3>Customers (${rows.length})</h3><span class="spacer"></span><button class="btn small ghost" data-action="clear-customer-filters">Clear filters</button><button class="btn small ghost" data-action="csv-customers">Export CSV</button><button class="btn small ghost" data-action="print-customers">Print list</button></div>
+      <div class="customer-filter-bar">
+        <div class="filter-group" role="group" aria-label="Filter by delivery time"><span class="filter-label">Time</span><div class="filter-chips">${[["All", "All times"], ["Day", "Day"], ["Evening", "Evening"]].map(([s, label]) => `<button type="button" class="chip ${custSlot === s ? "active" : ""}" data-action="cust-slot" data-slot="${s}">${label}</button>`).join("")}</div></div>
+        <div class="filter-group" role="group" aria-label="Filter by balance status"><span class="filter-label">Balance</span><div class="filter-chips">${[["All", "All balances"], ["Outstanding", "Outstanding"], ["Paid", "Paid"], ["Paused", "Paused"]].map(([s, label]) => `<button type="button" class="chip ${custStatus === s ? "active" : ""}" data-action="cust-status" data-status="${s}">${label}</button>`).join("")}</div></div>
+      </div>
       <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Area</th><th>Plan</th><th class="num">Bill</th><th class="num">Paid</th><th class="num">Outstanding</th><th></th></tr></thead><tbody>
       ${rows.slice(0, 40).map((c) => { const b = DemoCore.billFor(state, c.id); return `<tr class="clickable ${sel && sel.id === c.id ? "selected" : ""}" data-action="select-customer" data-id="${c.id}"><td><strong>${esc(c.name)}</strong><div class="muted">${esc(c.address)}</div></td><td>${esc(c.phone)}</td><td>${esc(c.area)}</td><td>${c.litres} L · ${esc(c.slot)}</td><td class="num">${M(b.total)}</td><td class="num">${M(b.paid)}</td><td class="num">${M(b.outstanding)}</td><td><button class="btn small ghost" data-action="select-customer" data-id="${c.id}">View</button></td></tr>`; }).join("")}
       </tbody></table></div>

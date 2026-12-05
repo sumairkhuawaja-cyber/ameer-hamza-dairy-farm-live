@@ -1655,6 +1655,9 @@ if (typeof document !== "undefined") {
     const lastDelivery = sel ? state.deliveries.filter((d) => d.customerId === sel.id).slice(-1)[0] : null;
     const openRequests = sel ? state.requests.filter((r) => r.fromRole === "customer" && r.fromId === sel.id && r.status === "Pending").length : 0;
     const recent = (state.audit || []).filter((a) => /Delivered|NOT AT HOME|Route published|Route generated|Location approved/.test(a.text || "")).slice(0, 6);
+    const riderRequests = selectedRider ? state.requests.filter((r) => r.fromRole === "rider" && r.fromId === selectedRider.id && r.status === "Pending").length : 0;
+    const riderLocations = state.pendingLocations.filter((l) => l.source === "Rider" && l.status === "PendingApproval").length;
+    const lastRiderUpdate = recent[0] ? recent[0].text : "No rider update yet";
     return `<div class="stat-strip four">
       <div class="stat"><span>Riders</span><strong>${state.riders.length}</strong><small>${state.riders.filter((r) => r.active).length} active</small></div>
       <div class="stat"><span>Customers tracked</span><strong>${stops.length}</strong><small>On selected route</small></div>
@@ -1674,7 +1677,7 @@ if (typeof document !== "undefined") {
           </tbody></table></div>
         </div>
         <div>
-          <div class="mcard"><h3>Rider being tracked</h3><dl class="kv"><dt>Rider</dt><dd>${esc(selectedRider ? selectedRider.name : "—")}</dd><dt>Phone</dt><dd>${esc(selectedRider ? selectedRider.phone : "—")}</dd><dt>Vehicle</dt><dd>${esc(selectedRider ? selectedRider.vehicle || "—" : "—")}</dd><dt>Route</dt><dd>${state.route.published ? "Published" : "Draft"} · ${stops.length} stops</dd><dt>Stock</dt><dd>Issued ${t.stockIssued || 0} L · Delivered ${t.stockDelivered || 0} L · Returned ${t.stockReturned || 0} L</dd></dl></div>
+          <div class="mcard"><h3>Rider being tracked</h3><dl class="kv"><dt>Rider</dt><dd>${esc(selectedRider ? selectedRider.name : "—")}</dd><dt>Phone</dt><dd>${esc(selectedRider ? selectedRider.phone : "—")}</dd><dt>Vehicle</dt><dd>${esc(selectedRider ? selectedRider.vehicle || "—" : "—")}</dd><dt>Route</dt><dd>${state.route.published ? "Published" : "Draft"} · ${stops.length} stops</dd><dt>Stock</dt><dd>Issued ${state.stock.issued} L · Delivered ${t.deliveredLitresToday} L · Returned ${state.stock.returnedConfirmed} L</dd><dt>Admin link</dt><dd>Connected · ${riderRequests} rider request(s) pending · ${riderLocations} location(s) awaiting approval</dd><dt>Last update</dt><dd>${esc(lastRiderUpdate)}</dd></dl></div>
           ${sel ? `<div class="mcard" style="margin-top:10px"><h3>Stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3><p class="muted">${esc(sel.address)} · ${esc(sel.phone)}</p>
             <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Outstanding</span><strong>${M(bill.outstanding)}</strong></div></div>
             ${trackingTimeline(sel)}
@@ -2470,6 +2473,7 @@ if (typeof document !== "undefined") {
       ${routeMapSvg(stops, sel ? sel.id : null)}
       <div class="filter-chips" style="margin-top:10px">${[["All", "All stops"], ["Next", "Next"], ["Pending", "Pending"], ["Done", "Done"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
       <p class="muted" style="margin-top:8px">Tap a pin or stop row to open it. Blue marker is your current rider position on the route.</p></div>
+      <div class="mcard"><div class="panel-head"><h3>Admin linked</h3><span class="spacer"></span><span class="live-badge"><i></i>Connected</span></div><p class="muted">Your route comes from Admin. Delivered / Not at home marks update Admin Tracking, the customer bill and customer notification. Requests and new locations go to Admin for reply/approval.</p><div class="stop-actions"><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="requests">Requests</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="addloc">Add location</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="notifications">Notifications</button></div></div>
       ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.address)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
       ${sel ? `<div class="mcard"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>

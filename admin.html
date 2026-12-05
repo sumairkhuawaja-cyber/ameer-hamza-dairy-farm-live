@@ -1248,9 +1248,15 @@ if (typeof document !== "undefined") {
   const isReload = navType === "reload";
   try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { session = null; }
   const closedAt = Number(localStorage.getItem(CLOSED_KEY) || 0);
-  if (session && closedAt && !isReload) session = null;
-  if (session && !isReload && session.heartbeat && Date.now() - session.heartbeat > 10000) session = null;
-  if (isReload) localStorage.removeItem(CLOSED_KEY);
+  const unloadingAt = Number(sessionStorage.getItem(CLOSED_KEY) || 0);
+  const isRefresh = isReload || (unloadingAt && Date.now() - unloadingAt < 3000);
+  if (session && !isRefresh && (closedAt || (session.heartbeat && Date.now() - session.heartbeat > 10000))) {
+    session = null;
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(UI_KEY);
+    localStorage.removeItem(WORK_KEY);
+  }
+  if (isRefresh) { localStorage.removeItem(CLOSED_KEY); sessionStorage.removeItem(CLOSED_KEY); }
   localStorage.removeItem(SESSION_KEY);
   state = DemoCore.normalizeState(state);
   if (session && (!session.username || !DemoCore.findAccount(state, session.username))) session = null;
@@ -1393,6 +1399,7 @@ if (typeof document !== "undefined") {
     if (!session || locked || sessionExpired) return;
     const now = Date.now();
     session.lastActive = now;
+    session.heartbeat = now;
     if (now - lastTouchWrite < 5000) return;
     lastTouchWrite = now;
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -1418,6 +1425,8 @@ if (typeof document !== "undefined") {
     captureWork();
     sessionExpired = true;
     locked = true;
+    session.expired = true;
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
     loginPromptOpen = openPrompt;
     restoreWorkOnce = true;
     render();
@@ -1429,12 +1438,13 @@ if (typeof document !== "undefined") {
     else if (document.visibilityState === "visible" && session.hiddenAt) { session.hiddenAt = null; sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
   }
   function startSession(acc) {
-    session = { username: acc.username, role: acc.role, refId: acc.refId, lastActive: Date.now() };
+    session = { username: acc.username, role: acc.role, refId: acc.refId, lastActive: Date.now(), heartbeat: Date.now(), hiddenAt: null, expired: false };
     role = acc.role;
     locked = false;
     sessionExpired = false;
     loginPromptOpen = false;
     localStorage.removeItem(CLOSED_KEY);
+    sessionStorage.removeItem(CLOSED_KEY);
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
@@ -1459,7 +1469,7 @@ if (typeof document !== "undefined") {
   });
   window.addEventListener("focus", checkExpiry);
   window.addEventListener("pageshow", checkExpiry);
-  window.addEventListener("pagehide", (e) => { captureWork(); if (!e.persisted) localStorage.setItem(CLOSED_KEY, String(Date.now())); });
+  window.addEventListener("pagehide", (e) => { captureWork(); if (!e.persisted) { const now = String(Date.now()); localStorage.setItem(CLOSED_KEY, now); sessionStorage.setItem(CLOSED_KEY, now); } });
   window.addEventListener("beforeunload", captureWork);
   ["pointerdown", "keydown", "wheel", "touchmove", "scroll"].forEach((ev) => document.addEventListener(ev, (e) => {
     if (sessionExpired) {
@@ -3223,7 +3233,7 @@ if (typeof document !== "undefined") {
     } catch (err) { toast(err.message || "Something went wrong."); }
   });
 
-  if (session && Date.now() - (session.hiddenAt || session.lastActive || 0) > IDLE_MS) {
+  if (session && (session.expired || Date.now() - (session.hiddenAt || session.lastActive || 0) > IDLE_MS)) {
     sessionExpired = true; locked = true; loginPromptOpen = false; restoreWorkOnce = true;
     render();
   } else if (session) {

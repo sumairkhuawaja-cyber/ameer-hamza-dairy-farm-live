@@ -1531,7 +1531,7 @@ if (typeof document !== "undefined") {
 
   /* ---------------- Admin ---------------- */
   const ADMIN_CATS = [
-    ["dashboard", "Dashboard"], ["monitoring", "Monitoring"], ["tracking", "Tracking"], ["routes", "Routes"], ["customers", "Customers"],
+    ["dashboard", "Dashboard"], ["monitoring", "Monitoring"], ["tracking", "Tracking"], ["routes", "Routes"], ["riders", "Riders"], ["customers", "Customers"],
     ["products", "Products & Plans"], ["approvals", "Approvals"], ["requests", "Requests"], ["billing", "Billing"], ["payments", "Payments"],
     ["stock", "Stock"], ["reports", "Reports"], ["backup", "Backup"], ["settings", "Settings"],
     ["rider-portal", "Rider Portal"], ["customer-portal", "Customer Portal"], ["profile", "Profile"],
@@ -1539,7 +1539,7 @@ if (typeof document !== "undefined") {
   function adminNavCounts() {
     const t = DemoCore.totals(state);
     const reviewCount = (state.selfServiceEvents || []).filter((e) => e.status === "Under review").length + (state.paymentProofs || []).filter((p) => p.status === "Pending").length;
-    return { approvals: t.pendingApprovals, requests: state.requests.filter((r) => r.status === "Pending").length, customers: t.customers, routes: state.route.stopIds.length, tracking: t.pendingToday, monitoring: reviewCount };
+    return { approvals: t.pendingApprovals, requests: state.requests.filter((r) => r.status === "Pending").length, customers: t.customers, routes: state.route.stopIds.length, riders: state.riders.length, tracking: t.pendingToday, monitoring: reviewCount };
   }
   function adminShell(body) {
     const counts = adminNavCounts();
@@ -1799,6 +1799,26 @@ if (typeof document !== "undefined") {
       </section>` : ""}
     </div>`;
   }
+  function adminRiders() {
+    return statStrip() + `    <section class="panel"><h3 style="margin-bottom:10px">Riders</h3>
+      ${state.riders.map((r) => `<div class="rowline"><div class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.phone)} · ${esc(r.username)} · ${esc(r.vehicle || "")}</small></div>${r.active ? '<span class="badge ok">Active</span>' : '<span class="badge grey">Inactive</span>'}</div>
+      <form class="editRiderForm form-grid" data-id="${r.id}" style="margin:8px 0 14px">
+        <label class="f">Rider name<input name="name" required value="${esc(r.name)}"></label>
+        <label class="f">Phone<input name="phone" required value="${esc(r.phone)}"></label>
+        <label class="f">Username<input name="username" required value="${esc(r.username)}"></label>
+        <label class="f">Vehicle<input name="vehicle" value="${esc(r.vehicle || "")}"></label>
+        <label class="f">Status<select name="active"><option value="true" ${r.active ? "selected" : ""}>Active</option><option value="false" ${!r.active ? "selected" : ""}>Inactive</option></select></label>
+        <div class="full"><button class="btn small" type="submit">Update rider</button></div>
+      </form>`).join("")}
+      <form id="addRiderForm" class="form-grid" style="margin-top:12px">
+        <label class="f">Rider name<input name="name" required placeholder="e.g. Imran Shahid"></label>
+        <label class="f">Phone<input name="phone" required placeholder="03xx-xxxxxxx"></label>
+        <label class="f">Username<input name="username" required placeholder="rider.username"></label>
+        <label class="f">Vehicle<input name="vehicle" placeholder="Honda CD 70"></label>
+        <div class="full"><button class="btn" type="submit">Add rider</button></div>
+      </form>
+    </section>`;
+  }
   function adminCustomers() {
     const rows = filteredCustomers();
     const sel = DemoCore.customerById(state, selectedCustomerId);
@@ -1822,24 +1842,6 @@ if (typeof document !== "undefined") {
         <label class="f">Daily litres<input name="litres" type="number" step="0.5" min="0.5" value="1.5" required></label>
         <label class="f">Delivery time<select name="slot"><option>Day</option><option>Evening</option></select></label>
         <div class="full"><button class="btn" type="submit">Add customer</button></div>
-      </form>
-    </section>
-    <section class="panel"><h3 style="margin-bottom:10px">Riders</h3>
-      ${state.riders.map((r) => `<div class="rowline"><div class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.phone)} · ${esc(r.username)} · ${esc(r.vehicle || "")}</small></div>${r.active ? '<span class="badge ok">Active</span>' : '<span class="badge grey">Inactive</span>'}</div>
-      <form class="editRiderForm form-grid" data-id="${r.id}" style="margin:8px 0 14px">
-        <label class="f">Rider name<input name="name" required value="${esc(r.name)}"></label>
-        <label class="f">Phone<input name="phone" required value="${esc(r.phone)}"></label>
-        <label class="f">Username<input name="username" required value="${esc(r.username)}"></label>
-        <label class="f">Vehicle<input name="vehicle" value="${esc(r.vehicle || "")}"></label>
-        <label class="f">Status<select name="active"><option value="true" ${r.active ? "selected" : ""}>Active</option><option value="false" ${!r.active ? "selected" : ""}>Inactive</option></select></label>
-        <div class="full"><button class="btn small" type="submit">Update rider</button></div>
-      </form>`).join("")}
-      <form id="addRiderForm" class="form-grid" style="margin-top:12px">
-        <label class="f">Rider name<input name="name" required placeholder="e.g. Imran Shahid"></label>
-        <label class="f">Phone<input name="phone" required placeholder="03xx-xxxxxxx"></label>
-        <label class="f">Username<input name="username" required placeholder="rider.username"></label>
-        <label class="f">Vehicle<input name="vehicle" placeholder="Honda CD 70"></label>
-        <div class="full"><button class="btn" type="submit">Add rider</button></div>
       </form>
     </section>`;
   }
@@ -2241,7 +2243,7 @@ if (typeof document !== "undefined") {
     </section>`;
   }
   function renderAdmin() {
-    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, tracking: adminTracking, routes: adminRoutes, customers: adminCustomers, products: adminProducts, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal, profile: adminProfile };
+    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, tracking: adminTracking, routes: adminRoutes, riders: adminRiders, customers: adminCustomers, products: adminProducts, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal, profile: adminProfile };
     $("#app").innerHTML = adminShell(bodies[adminCat]());
   }
 

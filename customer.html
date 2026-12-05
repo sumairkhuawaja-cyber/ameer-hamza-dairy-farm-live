@@ -147,6 +147,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:640px){.filter-group{width:100%}.filter-group .filter-label{min-width:64px;text-align:left}}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;min-height:32px}
 .chip.active{background:var(--green);color:#fff;border-color:var(--green)}
+.chip.clear-chip.is-on{color:var(--red);border-color:#e3b3ae;background:#fff}
 
 /* ---------- Phone apps (Rider / Customer) ---------- */
 .phone-wrap{display:flex;justify-content:center;padding:18px 12px 30px}
@@ -1327,6 +1328,8 @@ if (typeof document !== "undefined") {
   let confirmState = null;
   let pendingRestore = null;
   let requestPreset = null;
+  let custTemplateActive = null;
+  let riderTemplateActive = null;
   function waNum() { return (state.settings && state.settings.whatsapp) || DemoCore.WHATSAPP_DISPLAY; }
   function waLink(text) { return "https://wa.me/" + waNum().replace(/[^0-9]/g, "").replace(/^0/, "92") + "?text=" + encodeURIComponent(text); }
   function csvDownload(filename, rows) {
@@ -1352,6 +1355,8 @@ if (typeof document !== "undefined") {
     if (work.quickActionActive) quickActionActive = work.quickActionActive;
     if (work.trackingActionActive) trackingActionActive = work.trackingActionActive;
     if (work.billActionActive) billActionActive = work.billActionActive;
+    if (work.custTemplateActive) custTemplateActive = work.custTemplateActive;
+    if (work.riderTemplateActive) riderTemplateActive = work.riderTemplateActive;
     if (work.selectedCustomerId) selectedCustomerId = work.selectedCustomerId;
     if (work.selectedProductId) selectedProductId = work.selectedProductId;
     if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
@@ -1381,6 +1386,8 @@ if (typeof document !== "undefined") {
       if (ui.quickActionActive) quickActionActive = ui.quickActionActive;
       if (ui.trackingActionActive) trackingActionActive = ui.trackingActionActive;
       if (ui.billActionActive) billActionActive = ui.billActionActive;
+      if (ui.custTemplateActive) custTemplateActive = ui.custTemplateActive;
+      if (ui.riderTemplateActive) riderTemplateActive = ui.riderTemplateActive;
       if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
     }
   } catch { /* fresh session */ }
@@ -1406,7 +1413,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, custTemplateActive, riderTemplateActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1482,7 +1489,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custCalDate = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custTemplateActive = null; riderTemplateActive = null; custCalDate = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2694,10 +2701,11 @@ if (typeof document !== "undefined") {
       return `<div class="mcard"><h3>Send a request</h3>
       <p class="muted">Send a message to the farm office. Replies appear here and in Notifications.</p>
       <div class="filter-chips" style="margin-top:8px">
-        <button type="button" class="chip" data-action="rider-template" data-type="Route issue" data-message="Route issue: please advise for today's route.">Route issue</button>
-        <button type="button" class="chip" data-action="rider-template" data-type="Stock return note" data-message="Stock return note: returned milk is ready for owner confirmation.">Stock note</button>
-        <button type="button" class="chip" data-action="rider-template" data-type="Customer not at home note" data-message="Customer not at home note: customer was unavailable at delivery time.">Not at home note</button>
-        <button type="button" class="chip" data-action="rider-template" data-type="Add customer location" data-message="">Add location</button>
+        <button type="button" class="chip ${riderTemplateActive === "Route issue" ? "active" : ""}" data-action="rider-template" data-type="Route issue" data-message="Route issue: please advise for today's route.">Route issue</button>
+        <button type="button" class="chip ${riderTemplateActive === "Stock return note" ? "active" : ""}" data-action="rider-template" data-type="Stock return note" data-message="Stock return note: returned milk is ready for owner confirmation.">Stock note</button>
+        <button type="button" class="chip ${riderTemplateActive === "Customer not at home note" ? "active" : ""}" data-action="rider-template" data-type="Customer not at home note" data-message="Customer not at home note: customer was unavailable at delivery time.">Not at home note</button>
+        <button type="button" class="chip ${riderTemplateActive === "Add customer location" ? "active" : ""}" data-action="rider-template" data-type="Add customer location" data-message="">Add location</button>
+        <button type="button" class="chip clear-chip ${riderTemplateActive ? "is-on" : ""}" data-action="rider-clear-template">Clear</button>
       </div>
       <form id="riderRequestForm" style="display:grid;gap:10px;margin-top:10px">
         <label class="f">Request type<select name="type" id="riderReqType">
@@ -2901,12 +2909,13 @@ if (typeof document !== "undefined") {
       return `<div class="mcard"><h3>Send a request</h3>
       <p class="muted">Send a message to the farm. Replies appear here and in Notifications. Routine quantity, skip and pause changes can also be saved directly in Plan.</p>
       <div class="filter-chips" style="margin-top:8px">
-        <button type="button" class="chip" data-action="cust-template" data-type="Quantity change" data-message="Please change my milk quantity from tomorrow.">Quantity</button>
-        <button type="button" class="chip" data-action="cust-template" data-type="Extra milk" data-message="Please add extra milk for the selected date.">Extra milk</button>
-        <button type="button" class="chip" data-action="cust-template" data-type="Skip tomorrow" data-message="Please skip my delivery tomorrow.">Skip tomorrow</button>
-        <button type="button" class="chip" data-action="cust-template" data-type="Location change" data-message="">Location</button>
-        <button type="button" class="chip" data-action="cust-template" data-type="Complaint" data-message="I have a concern about this delivery.">Complaint</button>
-        <button type="button" class="chip" data-action="cust-template" data-type="General message" data-message="Assalam-o-Alaikum, I need help with my milk delivery.">General</button>
+        <button type="button" class="chip ${custTemplateActive === "Quantity change" ? "active" : ""}" data-action="cust-template" data-type="Quantity change" data-message="Please change my milk quantity from tomorrow.">Quantity</button>
+        <button type="button" class="chip ${custTemplateActive === "Extra milk" ? "active" : ""}" data-action="cust-template" data-type="Extra milk" data-message="Please add extra milk for the selected date.">Extra milk</button>
+        <button type="button" class="chip ${custTemplateActive === "Skip tomorrow" ? "active" : ""}" data-action="cust-template" data-type="Skip tomorrow" data-message="Please skip my delivery tomorrow.">Skip tomorrow</button>
+        <button type="button" class="chip ${custTemplateActive === "Location change" ? "active" : ""}" data-action="cust-template" data-type="Location change" data-message="">Location</button>
+        <button type="button" class="chip ${custTemplateActive === "Complaint" ? "active" : ""}" data-action="cust-template" data-type="Complaint" data-message="I have a concern about this delivery.">Complaint</button>
+        <button type="button" class="chip ${custTemplateActive === "General message" ? "active" : ""}" data-action="cust-template" data-type="General message" data-message="Assalam-o-Alaikum, I need help with my milk delivery.">General</button>
+        <button type="button" class="chip clear-chip ${custTemplateActive ? "is-on" : ""}" data-action="cust-clear-template">Clear</button>
       </div>
       <form id="custRequestForm" style="display:grid;gap:10px;margin-top:10px">
         <label class="f">Request type<select name="type" id="custReqType">
@@ -3179,8 +3188,10 @@ if (typeof document !== "undefined") {
     "print-billing-report": () => { const t = DemoCore.totals(state); printHtml = `<h2>Billing report</h2><div class="bill-lines" style="margin-top:10px"><div class="bl"><span>Total billed</span><strong>${M(t.billing)}</strong></div><div class="bl"><span>Collected</span><strong>${M(t.collected)}</strong></div><div class="bl total"><span>Outstanding</span><strong>${M(t.outstanding)}</strong></div></div><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${state.invoices.map((i) => { const c = DemoCore.customerById(state, i.customerId); return `<tr><td>${esc(i.id)}</td><td>${esc(c ? c.name : i.customerId)}</td><td>${M(i.total)}</td><td>${M(i.paid)}</td><td>${M(i.outstanding)}</td><td>${esc(i.status)}</td></tr>`; }).join("")}</tbody></table></div>`; render(); },
     "mark": (el) => { const noteEl = document.querySelector(`[data-note-for="${el.dataset.id}"]`); const m = DemoCore.markStop(state, el.dataset.id, el.dataset.outcome, noteEl ? noteEl.value : ""); save(); render(); toast(el.dataset.outcome === "delivered" ? "Delivered · " + M(m.charge) + " added to the bill." : "Marked not at home · Rs 0 charged."); },
     "rider-finish": () => { DemoCore.finishRoute(state); save(); render(); toast("Route finished. Summary saved."); },
-    "rider-template": (el) => { const type = $("#riderReqType"); const msg = document.querySelector('#riderRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
-    "cust-template": (el) => { const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
+    "rider-template": (el) => { riderTemplateActive = el.dataset.type; render(); const type = $("#riderReqType"); const msg = document.querySelector('#riderRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
+    "rider-clear-template": () => { riderTemplateActive = null; render(); const type = $("#riderReqType"); const msg = document.querySelector('#riderRequestForm textarea[name="message"]'); if (type) { type.value = "General message"; type.dispatchEvent(new Event("change")); } if (msg) msg.value = ""; },
+    "cust-template": (el) => { custTemplateActive = el.dataset.type; requestPreset = { type: el.dataset.type }; render(); const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
+    "cust-clear-template": () => { custTemplateActive = null; requestPreset = null; render(); const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = "General message"; type.dispatchEvent(new Event("change")); } if (msg) msg.value = ""; },
     "cust-skip": () => { try { DemoCore.skipTomorrow(state, myCustomer().id); save(); render(); toast(state.settings.monitoringPhase === false ? "Tomorrow skipped. No charge will be added." : "Skip saved. The farm will confirm shortly."); } catch (err) { toast(err.message); } },
     "cust-resume": () => { try { DemoCore.resumeDeliveries(state, myCustomer().id); save(); render(); toast(state.settings.monitoringPhase === false ? "Deliveries resumed." : "Resume saved. The farm will confirm shortly."); } catch (err) { toast(err.message); } },
     "cust-complaint": (el) => { navigateWithOpening(() => { requestPreset = { type: "Complaint", deliveryId: el.dataset.id }; custCat = "requests"; }); },

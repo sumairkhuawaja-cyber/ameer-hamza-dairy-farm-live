@@ -268,6 +268,26 @@ select.view-as{max-width:170px}
   .print-actions{display:none}
 }
 
+
+/* Professional polish: smart writing, box transitions, frozen one-column menus */
+body{font-family:"Inter","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-feature-settings:"kern" 1,"liga" 1;text-rendering:optimizeLegibility;letter-spacing:.005em}
+h1,h2,h3,h4,.app-strip-brand,.side-brand strong,.drawer-head strong{letter-spacing:-.015em}
+.panel,.mcard,.stat-strip,.mini-stat,.notice,.expired-box,.confirm-box,.print-sheet,.btn,.chip,.nav-item,.drawer-item,.bottom-nav button,.admin-bottom-nav button,label.f input,label.f select,label.f textarea,.inp{transition:transform .22s ease,box-shadow .22s ease,background-color .22s ease,border-color .22s ease,color .22s ease,opacity .22s ease}
+@media (hover:hover){
+  .panel:hover,.mcard:hover,.mini-stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(14,77,46,.08)}
+  .btn:hover,.chip:hover{transform:translateY(-1px)}
+  .nav-item:hover,.drawer-item:hover{transform:translateX(2px)}
+}
+label.f input:focus,label.f select:focus,label.f textarea:focus,.inp:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(20,113,63,.14)}
+.admin-shell{align-items:start}
+.sidebar{position:sticky;top:38px;height:calc(100vh - 38px);overflow-y:auto;flex-direction:column;flex-wrap:nowrap;scrollbar-gutter:stable}
+.sidebar .nav-item{width:100%;flex:none}
+.drawer-head{position:sticky;top:0;z-index:2;flex:none}
+.drawer-nav{grid-template-columns:1fr;flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable}
+.drawer-foot{position:sticky;bottom:0;background:#fff;flex:none}
+.phone-head{position:sticky;top:0;z-index:5;flex:none}
+.bottom-nav{position:sticky;bottom:0;z-index:5;flex:none}
+@media (prefers-reduced-motion:reduce){.panel,.mcard,.stat-strip,.mini-stat,.notice,.expired-box,.confirm-box,.print-sheet,.btn,.chip,.nav-item,.drawer-item,.bottom-nav button,.admin-bottom-nav button{transition:none}}
 </style>
 </head>
 <body>

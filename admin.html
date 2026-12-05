@@ -1235,11 +1235,19 @@ if (typeof document !== "undefined") {
   } catch { state = DemoCore.seedState(); }
 
   const SESSION_KEY = "ahdf_session_v3_" + SURFACE;
+  const CLOSED_KEY = "ahdf_closed_v3_" + SURFACE;
   const UI_KEY = "ahdf_ui_v3_" + SURFACE;
   const WORK_KEY = "ahdf_work_v3_" + SURFACE;
   const IDLE_MS = 5 * 60 * 1000;
   let session = null;
-  try { session = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { session = null; }
+  const navType = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0] && performance.getEntriesByType("navigation")[0].type) || "navigate";
+  const isReload = navType === "reload";
+  try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { session = null; }
+  const closedAt = Number(localStorage.getItem(CLOSED_KEY) || 0);
+  if (session && closedAt && !isReload) session = null;
+  if (session && !isReload && session.heartbeat && Date.now() - session.heartbeat > 10000) session = null;
+  if (isReload) localStorage.removeItem(CLOSED_KEY);
+  localStorage.removeItem(SESSION_KEY);
   state = DemoCore.normalizeState(state);
   if (session && (!session.username || !DemoCore.findAccount(state, session.username))) session = null;
   if (session) { const acc0 = DemoCore.findAccount(state, session.username); session.role = acc0.role; session.refId = acc0.refId; }
@@ -1372,7 +1380,7 @@ if (typeof document !== "undefined") {
     session.lastActive = now;
     if (now - lastTouchWrite < 5000) return;
     lastTouchWrite = now;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function expireSession(openPrompt = false) {
     if (!session || sessionExpired) { if (openPrompt) { loginPromptOpen = true; render(); } return; }
@@ -1384,7 +1392,10 @@ if (typeof document !== "undefined") {
     render();
   }
   function checkExpiry() {
-    if (session && !sessionExpired && Date.now() - (session.lastActive || 0) > IDLE_MS) expireSession(false);
+    if (!session || sessionExpired) return;
+    const idleSince = session.hiddenAt || session.lastActive || 0;
+    if (Date.now() - idleSince > IDLE_MS) expireSession(false);
+    else if (document.visibilityState === "visible" && session.hiddenAt) { session.hiddenAt = null; sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
   }
   function startSession(acc) {
     session = { username: acc.username, role: acc.role, refId: acc.refId, lastActive: Date.now() };
@@ -1392,7 +1403,8 @@ if (typeof document !== "undefined") {
     locked = false;
     sessionExpired = false;
     loginPromptOpen = false;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    localStorage.removeItem(CLOSED_KEY);
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
     adminCat = "dashboard"; riderCat = "today"; custCat = "home";
@@ -1400,15 +1412,23 @@ if (typeof document !== "undefined") {
   }
   function endSession() {
     session = null; role = null; locked = false; sessionExpired = false; loginPromptOpen = false;
+    sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(CLOSED_KEY);
     localStorage.removeItem(WORK_KEY);
     sessionStorage.removeItem(UI_KEY);
     resetToMainPages();
   }
-  setInterval(checkExpiry, 5000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") captureWork(); else checkExpiry(); });
+  setInterval(() => { checkExpiry(); if (session && !sessionExpired && document.visibilityState === "visible") { session.heartbeat = Date.now(); sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      if (session && !sessionExpired) { session.hiddenAt = Date.now(); sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
+      captureWork();
+    } else checkExpiry();
+  });
   window.addEventListener("focus", checkExpiry);
   window.addEventListener("pageshow", checkExpiry);
+  window.addEventListener("pagehide", (e) => { captureWork(); if (!e.persisted) localStorage.setItem(CLOSED_KEY, String(Date.now())); });
   window.addEventListener("beforeunload", captureWork);
   ["pointerdown", "keydown", "wheel", "touchmove", "scroll"].forEach((ev) => document.addEventListener(ev, (e) => {
     if (sessionExpired) {
@@ -3153,7 +3173,7 @@ if (typeof document !== "undefined") {
     } catch (err) { toast(err.message || "Something went wrong."); }
   });
 
-  if (session && Date.now() - (session.lastActive || 0) > IDLE_MS) {
+  if (session && Date.now() - (session.hiddenAt || session.lastActive || 0) > IDLE_MS) {
     sessionExpired = true; locked = true; loginPromptOpen = false; restoreWorkOnce = true;
     render();
   } else if (session) {

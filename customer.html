@@ -2682,7 +2682,10 @@ if (typeof document !== "undefined") {
       const isToday = riderDay === DemoCore.todayKey();
       const dayStops = isToday ? state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean).map((c) => { const m = state.todayMarks[c.id]; return { customerId: c.id, litres: m ? m.litres : DemoCore.effectiveLitres(c, riderDay), time: m && m.at ? new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : c.slot, status: m ? m.status : "pending", charge: m ? m.charge : 0 }; }) : state.deliveries.filter((d) => d.date === riderDay);
       const deliveredCount = dayStops.filter((d) => d.status === "delivered").length;
-      const notHomeCount = dayStops.filter((d) => d.status === "not_home").length;
+      const notHomeCount = dayStops.filter((d) => d.status === "not_at_home").length;
+      const deliveredOrders = dayStops.filter((d) => d.status === "delivered");
+      const notHomeOrders = dayStops.filter((d) => d.status === "not_at_home");
+      const pendingOrders = dayStops.filter((d) => d.status === "pending");
       const pendingCount = dayStops.filter((d) => d.status === "pending").length;
       const dayLitres = dayStops.filter((d) => d.status === "delivered").reduce((s, d) => s + Number(d.litres || 0), 0);
       const dayAmount = dayStops.reduce((s, d) => s + Number(d.charge || 0), 0);
@@ -2691,8 +2694,11 @@ if (typeof document !== "undefined") {
       </div>
       <div class="mcard" id="riderHistoryDetail"><h3>${DemoCore.dateLabel(riderDay)} details</h3>
       <div class="bill-lines"><div class="bl"><span>Delivered</span><strong>${deliveredCount} stops · ${dayLitres} L</strong></div><div class="bl"><span>Not home</span><strong>${notHomeCount} stops</strong></div>${pendingCount ? `<div class="bl"><span>Pending</span><strong>${pendingCount} stops</strong></div>` : ""}<div class="bl"><span>Amount</span><strong>${M(dayAmount)}</strong></div></div>
-      ${dayStops.length ? dayStops.slice(0, 40).map((d) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="hist-row"><div class="grow"><strong>${esc(c ? c.name : d.customerId)}</strong><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>${d.status === "pending" ? '<span class="badge grey">Pending</span>' : statusBadge(d.status)}<strong class="num">${d.status === "pending" ? "—" : M(d.charge)}</strong></div>`; }).join("") : '<p class="muted">No deliveries recorded for this day.</p>'}
-      ${dayStops.length > 40 ? `<p class="muted">Showing first 40 of ${dayStops.length} stops for this day.</p>` : ""}
+      <h3 style="margin-top:14px">Delivered orders (${deliveredOrders.length})</h3>
+      ${deliveredOrders.length ? deliveredOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge ok">Delivered</span><strong class="num">${M(d.charge)}</strong></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("") : '<p class="muted">No delivered orders for this day.</p>'}
+      ${notHomeOrders.length ? `<h3 style="margin-top:14px">Not home orders (${notHomeOrders.length})</h3>${notHomeOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge bad">Not at home</span><strong class="num">Rs 0</strong></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("")}` : ""}
+      ${pendingOrders.length ? `<h3 style="margin-top:14px">Pending orders (${pendingOrders.length})</h3>${pendingOrders.map((d, i) => { const c = DemoCore.customerById(state, d.customerId); return `<div class="order-box"><div class="ob-top"><strong>${i + 1}. ${esc(c ? c.name : d.customerId)}</strong><span class="badge grey">Pending</span></div><small>${esc(c ? c.address : "")} · ${d.litres} L · ${esc(d.time || "")}</small></div>`; }).join("")}` : ""}
+      ${dayStops.length ? "" : '<p class="muted">No deliveries recorded for this day.</p>'}
       </div>`;
     }
     if (riderCat === "addloc") {

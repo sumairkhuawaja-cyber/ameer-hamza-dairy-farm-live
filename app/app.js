@@ -760,6 +760,7 @@ if (typeof document !== "undefined") {
 
   const SESSION_KEY = "ahdf_session_v3";
   const UI_KEY = "ahdf_ui_v3";
+  const WORK_KEY = "ahdf_work_v3";
   const IDLE_MS = 5 * 60 * 1000;
   let session = null;
   try { session = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { session = null; }
@@ -767,8 +768,12 @@ if (typeof document !== "undefined") {
   if (session && (!session.username || !DemoCore.findAccount(state, session.username))) session = null;
   if (session) { const acc0 = DemoCore.findAccount(state, session.username); session.role = acc0.role; session.refId = acc0.refId; }
   let locked = false;
+  let sessionExpired = false;
+  let loginPromptOpen = false;
+  let restoreWorkOnce = false;
+  let preservedScroll = { window: 0, phone: 0 };
+  let preservedForms = {};
   let loginError = "";
-  let showPw = false;
   let role = session ? DemoCore.findAccount(state, session.username).role : null;
   let adminCat = "dashboard";
   let riderCat = "today";
@@ -803,39 +808,173 @@ if (typeof document !== "undefined") {
     const windowDays = state.settings && state.settings.complaintWindowDays !== undefined ? Number(state.settings.complaintWindowDays) : 1;
     return { age, windowDays, open: age <= windowDays };
   }
+  function applyWork(work) {
+    if (!work) return;
+    if (work.adminCat) adminCat = work.adminCat;
+    if (work.riderCat) riderCat = work.riderCat;
+    if (work.custCat) custCat = work.custCat;
+    if (work.selectedCustomerId) selectedCustomerId = work.selectedCustomerId;
+    if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
+    if (work.mapStopId) mapStopId = work.mapStopId;
+    if (work.riderDay) riderDay = work.riderDay;
+    if (work.custHistFilter) custHistFilter = work.custHistFilter;
+    if (work.routeSlot) routeSlot = work.routeSlot;
+    if (work.custSlot) custSlot = work.custSlot;
+    if (work.custStatus) custStatus = work.custStatus;
+    if (typeof work.custSearch === "string") custSearch = work.custSearch;
+    if (typeof work.routeSearch === "string") routeSearch = work.routeSearch;
+    if (typeof work.reqSearch === "string") reqSearch = work.reqSearch;
+    if (typeof work.invSearch === "string") invSearch = work.invSearch;
+    if (typeof work.paySearch === "string") paySearch = work.paySearch;
+    if (work.preservedScroll) preservedScroll = work.preservedScroll;
+    if (work.preservedForms) preservedForms = work.preservedForms;
+  }
   try {
-    const ui = JSON.parse(sessionStorage.getItem(UI_KEY) || "{}");
-    if (ui.adminCat) adminCat = ui.adminCat;
-    if (ui.riderCat) riderCat = ui.riderCat;
-    if (ui.custCat) custCat = ui.custCat;
-    if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
+    const work = JSON.parse(localStorage.getItem(WORK_KEY) || "null");
+    if (session && work && work.username === session.username) applyWork(work);
+    else {
+      const ui = JSON.parse(sessionStorage.getItem(UI_KEY) || "{}");
+      if (ui.adminCat) adminCat = ui.adminCat;
+      if (ui.riderCat) riderCat = ui.riderCat;
+      if (ui.custCat) custCat = ui.custCat;
+      if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
+    }
   } catch { /* fresh session */ }
-  function persistUi() { sessionStorage.setItem(UI_KEY, JSON.stringify({ adminCat, riderCat, custCat, selectedCustomerId })); }
+  function captureForms() {
+    const forms = {};
+    document.querySelectorAll("#app form").forEach((form, idx) => {
+      const key = form.id || form.className || ("form-" + idx);
+      const values = {};
+      form.querySelectorAll("input,select,textarea").forEach((field) => {
+        if (!field.name || field.type === "password" || field.type === "file") return;
+        values[field.name] = field.type === "checkbox" ? field.checked : field.value;
+      });
+      forms[key] = values;
+    });
+    preservedForms = forms;
+  }
+  function captureWork() {
+    if (!session) return;
+    captureForms();
+    const pb = document.querySelector(".phone-body");
+    preservedScroll = { window: window.scrollY || 0, phone: pb ? pb.scrollTop : 0 };
+    persistUi();
+  }
+  function persistUi() {
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, selectedCustomerId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    sessionStorage.setItem(UI_KEY, JSON.stringify(work));
+    if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
+  }
+  function restoreFormsAndScroll() {
+    if (!restoreWorkOnce) return;
+    document.querySelectorAll("#app form").forEach((form, idx) => {
+      const key = form.id || form.className || ("form-" + idx);
+      const values = preservedForms[key];
+      if (!values) return;
+      form.querySelectorAll("input,select,textarea").forEach((field) => {
+        if (!field.name || field.type === "password" || field.type === "file" || !(field.name in values)) return;
+        if (field.type === "checkbox") field.checked = !!values[field.name];
+        else field.value = values[field.name];
+      });
+    });
+    const pb = document.querySelector(".phone-body");
+    if (pb) pb.scrollTop = preservedScroll.phone || 0;
+    window.scrollTo({ top: preservedScroll.window || 0, behavior: "auto" });
+    restoreWorkOnce = false;
+  }
   function account() { return session ? DemoCore.findAccount(state, session.username) : null; }
+  let lastTouchWrite = 0;
   function touchSession() {
-    if (!session || locked) return;
-    session.lastActive = Date.now();
+    if (!session || locked || sessionExpired) return;
+    const now = Date.now();
+    session.lastActive = now;
+    if (now - lastTouchWrite < 5000) return;
+    lastTouchWrite = now;
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+  function expireSession(openPrompt = false) {
+    if (!session || sessionExpired) { if (openPrompt) { loginPromptOpen = true; render(); } return; }
+    captureWork();
+    sessionExpired = true;
+    locked = true;
+    loginPromptOpen = openPrompt;
+    restoreWorkOnce = true;
+    render();
+  }
+  function checkExpiry() {
+    if (session && !sessionExpired && Date.now() - (session.lastActive || 0) > IDLE_MS) expireSession(false);
   }
   function startSession(acc) {
     session = { username: acc.username, role: acc.role, refId: acc.refId, lastActive: Date.now() };
     role = acc.role;
     locked = false;
+    sessionExpired = false;
+    loginPromptOpen = false;
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
-  function endSession() {
-    session = null; role = null; locked = false;
-    localStorage.removeItem(SESSION_KEY);
+  function resetToMainPages() {
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home";
+    drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
-  setInterval(() => {
-    if (session && !locked && Date.now() - (session.lastActive || 0) > IDLE_MS) { locked = true; render(); }
-  }, 5000);
-  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => touchSession(), { passive: true }));
+  function endSession() {
+    session = null; role = null; locked = false; sessionExpired = false; loginPromptOpen = false;
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(WORK_KEY);
+    sessionStorage.removeItem(UI_KEY);
+    resetToMainPages();
+  }
+  setInterval(checkExpiry, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") captureWork(); else checkExpiry(); });
+  window.addEventListener("focus", checkExpiry);
+  window.addEventListener("pageshow", checkExpiry);
+  window.addEventListener("beforeunload", captureWork);
+  ["pointerdown", "keydown", "wheel", "touchmove", "scroll"].forEach((ev) => document.addEventListener(ev, (e) => {
+    if (sessionExpired) {
+      if (!loginPromptOpen && !(e.target && e.target.closest && e.target.closest("#loginForm"))) { loginPromptOpen = true; render(); }
+      return;
+    }
+    touchSession();
+  }, { passive: true }));
 
   function save() { localStorage.setItem(DemoCore.STORAGE_KEY, JSON.stringify(state)); }
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.hidden = false;
     clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  function eyeSvg() {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-slash" d="M4 4l16 16"/></svg>`;
+  }
+  function passwordField(label, name, attrs = "") {
+    return `<label class="f">${label}<span class="pw-wrap"><input name="${name}" type="password" ${attrs}><button type="button" class="pw-eye" data-action="toggle-pw" aria-label="Show password" aria-pressed="false">${eyeSvg()}</button></span></label>`;
+  }
+  let openingTimer = null;
+  function showOpening() { const o = $("#openingOverlay"); if (o) o.hidden = false; }
+  function hideOpening() { const o = $("#openingOverlay"); if (o) o.hidden = true; }
+  function navigateWithOpening(apply) {
+    showOpening();
+    clearTimeout(openingTimer);
+    openingTimer = setTimeout(() => {
+      apply();
+      drawerOpen = false;
+      preservedScroll = { window: 0, phone: 0 };
+      render();
+      hideOpening();
+      const pb = $(".phone-body"); if (pb) pb.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 360);
+  }
+  let revealObserver = null;
+  function setupReveal() {
+    const els = [...document.querySelectorAll("#app .panel,#app .mcard,#app .stat-strip,#app .mini-stats,#app .notice,#app .detail-grid > *,#app .grid-2 > *,#app .grid-3 > *")];
+    if (!els.length) return;
+    els.forEach((el) => el.classList.add("reveal"));
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !("IntersectionObserver" in window)) { els.forEach((el) => el.classList.add("in")); return; }
+    if (revealObserver) revealObserver.disconnect();
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); revealObserver.unobserve(en.target); } });
+    }, { threshold: 0.06, rootMargin: "0px 0px -3% 0px" });
+    els.forEach((el) => revealObserver.observe(el));
   }
   function statusBadge(status) {
     if (status === "delivered") return '<span class="badge ok">Delivered</span>';
@@ -876,7 +1015,7 @@ if (typeof document !== "undefined") {
     ["dashboard", "Dashboard"], ["monitoring", "Monitoring"], ["routes", "Routes"], ["customers", "Customers"],
     ["approvals", "Approvals"], ["requests", "Requests"], ["billing", "Billing"], ["payments", "Payments"],
     ["stock", "Stock"], ["reports", "Reports"], ["backup", "Backup"], ["settings", "Settings"],
-    ["rider-portal", "Rider Portal"], ["customer-portal", "Customer Portal"],
+    ["rider-portal", "Rider Portal"], ["customer-portal", "Customer Portal"], ["profile", "Profile"],
   ];
   function adminNavCounts() {
     const t = DemoCore.totals(state);
@@ -895,7 +1034,6 @@ if (typeof document !== "undefined") {
       </aside>
       <main class="admin-main">
         <div class="admin-top">
-          <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
           <h1>${title}</h1>
           <span class="muted">${DemoCore.dateLabel(DemoCore.todayKey())}</span>
           <span class="spacer"></span>
@@ -903,9 +1041,13 @@ if (typeof document !== "undefined") {
           <span class="owner-chip"><span class="avatar">S</span> Shehriyaar · Owner</span>
           <button type="button" class="btn small ghost" data-action="lock-now">Lock now</button>
           <button type="button" class="btn small danger" data-action="logout">Log out</button>
+          <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
         </div>
         ${body}
       </main>
+      <nav class="admin-bottom-nav" aria-label="Admin shortcuts">
+        ${[["dashboard", "⌂", "Dashboard"], ["routes", "◎", "Routes"], ["requests", "✉", "Requests"], ["profile", "◉", "Profile"]].map(([id, ic, l]) => `<button type="button" class="${adminCat === id ? "active" : ""}" data-action="admin-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
+      </nav>
     </div>${drawerOpen ? adminDrawer() : ""}`;
   }
   function adminDrawer() {
@@ -1328,8 +1470,8 @@ if (typeof document !== "undefined") {
     <section class="panel"><h3 style="margin-bottom:8px">Account security</h3>
       <p class="muted">Signed in as <strong>${esc(session ? session.username : "")}</strong>. The portal locks after 5 minutes without activity.</p>
       <form id="changePasswordForm" class="form-grid" style="margin-top:10px">
-        <label class="f">Current password<input name="current" type="password" autocomplete="current-password" required></label>
-        <label class="f">New password<input name="next" type="password" autocomplete="new-password" maxlength="128" required></label>
+        ${passwordField("Current password", "current", 'autocomplete="current-password" required')}
+        ${passwordField("New password", "next", 'autocomplete="new-password" maxlength="128" required')}
         <div class="full"><button class="btn small" type="submit">Change password</button></div>
       </form>
     </section>`;
@@ -1443,8 +1585,20 @@ if (typeof document !== "undefined") {
     ${csvPreview.valid.slice(0, 8).map((r) => `<div class="rowline"><div class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.phone)} · ${esc(r.address)} · ${r.litres} L · ${esc(r.slot)}</small></div><span class="badge ok">Valid</span></div>`).join("")}
     ${csvPreview.valid.length ? '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn small" data-action="csv-import">Import valid rows</button><button class="btn small ghost" data-action="csv-cancel">Cancel</button></div>' : ""}</div>`;
   }
+  function adminProfile() {
+    return `<section class="panel"><h3 style="margin-bottom:10px">Owner profile</h3>
+      <dl class="kv"><dt>Name</dt><dd>Shehriyaar</dd><dt>Role</dt><dd>Owner · Admin</dd><dt>Username</dt><dd>${esc(session.username)}</dd><dt>Farm</dt><dd>Ameer Hamza Dairy Farm · Farmhouse Phase 8, Islamabad</dd><dt>Phase</dt><dd>${phaseLabel()}</dd><dt>WhatsApp</dt><dd>${DemoCore.WHATSAPP_DISPLAY}</dd></dl>
+      <h3 style="margin-top:16px;margin-bottom:8px">Change password</h3>
+      <form id="changePasswordForm" class="form-grid">
+        ${passwordField("Current password", "current", 'autocomplete="current-password" required')}
+        ${passwordField("New password", "next", 'autocomplete="new-password" maxlength="128" required')}
+        <div class="full"><button class="btn small" type="submit">Change password</button></div>
+      </form>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn ghost" data-action="lock-now">Lock now</button><button type="button" class="btn danger" data-action="logout">Log out</button></div>
+    </section>`;
+  }
   function renderAdmin() {
-    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, routes: adminRoutes, customers: adminCustomers, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal };
+    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, routes: adminRoutes, customers: adminCustomers, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal, profile: adminProfile };
     $("#app").innerHTML = adminShell(bodies[adminCat]());
   }
 
@@ -1455,13 +1609,11 @@ if (typeof document !== "undefined") {
       <div class="phone-head"><div class="ph-top"><span class="avatar" style="width:38px;height:38px;font-size:14px">AH</span>
       <div><h1>Ameer Hamza Dairy Farm</h1><div class="ph-sub">Farmhouse Phase 8, Islamabad · Fresh milk delivery</div></div></div></div>
       <div class="phone-body">
-        <div class="mcard"><h3>${lockedMode ? "Session locked" : "Sign in"}</h3>
+        <div class="mcard"><h3>${lockedMode ? "Session expired" : "Sign in"}</h3>
         <p class="muted">${lockedMode ? "Not used for 5 minutes. Sign in again to continue — your open work is still here." : "Sign in with your farm account to continue."}</p>
         <form id="loginForm" style="display:grid;gap:10px;margin-top:12px">
           <label class="f">Username<input name="username" autocomplete="username" required value="${lockedMode && acc ? esc(acc.username) : ""}" ${lockedMode ? "readonly" : ""} placeholder="Your username"></label>
-          <label class="f">Password
-            <span style="display:flex;gap:6px"><input name="password" type="${showPw ? "text" : "password"}" autocomplete="current-password" maxlength="128" required placeholder="Your password" style="flex:1">
-            <button type="button" class="btn small ghost" data-action="toggle-pw">${showPw ? "Hide" : "Show"}</button></span></label>
+          ${passwordField("Password", "password", 'autocomplete="current-password" maxlength="128" required placeholder="Your password"')}
           ${loginError ? `<p class="notice amber" role="alert" style="margin:0">${esc(loginError)}</p>` : ""}
           <button class="btn block" type="submit">${lockedMode ? "Unlock" : "Sign in"}</button>
         </form>
@@ -1470,6 +1622,31 @@ if (typeof document !== "undefined") {
         </div>
       </div>
     </div></div>`;
+  }
+
+  function expiredOverlay() {
+    const acc = account();
+    if (!loginPromptOpen) {
+      return `<div class="expired-overlay" data-action="expired-login" role="dialog" aria-modal="true" aria-label="Session expired">
+        <div class="expired-box">
+          <h3>Session expired</h3>
+          <p class="muted">Not used for 5 minutes. Your open work is still here. Log in again to continue.</p>
+          <button type="button" class="btn block" data-action="expired-login">Log in again</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="expired-overlay" role="dialog" aria-modal="true" aria-label="Session expired">
+      <div class="expired-box">
+        <h3>Session expired</h3>
+        <p class="muted">Sign in again to continue — your open work is still here.</p>
+        <form id="loginForm" style="display:grid;gap:10px;margin-top:12px">
+          <label class="f">Username<input name="username" autocomplete="username" required value="${acc ? esc(acc.username) : ""}" readonly></label>
+          ${passwordField("Password", "password", 'autocomplete="current-password" maxlength="128" required placeholder="Your password"')}
+          ${loginError ? `<p class="notice amber" role="alert" style="margin:0">${esc(loginError)}</p>` : ""}
+          <button class="btn block" type="submit">Unlock</button>
+        </form>
+      </div>
+    </div>`;
   }
 
   /* ---------------- Shared phone shell ---------------- */
@@ -1640,8 +1817,8 @@ if (typeof document !== "undefined") {
       <dl class="kv"><dt>Name</dt><dd>${esc(rider.name)}</dd><dt>Phone</dt><dd>${esc(rider.phone)}</dd><dt>Username</dt><dd>${esc(session.username)}</dd><dt>Vehicle</dt><dd>${esc(rider.vehicle || "—")}</dd><dt>Route</dt><dd>${stops.length} stops · ${t.plannedLitres} L</dd></dl>
       <h3 style="margin-top:16px">Change password</h3>
       <form id="changePasswordForm" style="display:grid;gap:10px;margin-top:8px">
-        <label class="f">Current password<input name="current" type="password" autocomplete="current-password" required></label>
-        <label class="f">New password<input name="next" type="password" autocomplete="new-password" maxlength="128" required></label>
+        ${passwordField("Current password", "current", 'autocomplete="current-password" required')}
+        ${passwordField("New password", "next", 'autocomplete="new-password" maxlength="128" required')}
         <button class="btn block" type="submit">Change password</button>
       </form>
       <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn ghost" data-action="lock-now" style="flex:1">Lock now</button><button type="button" class="btn danger" data-action="logout" style="flex:1">Log out</button></div>
@@ -1652,13 +1829,13 @@ if (typeof document !== "undefined") {
     const title = RIDER_CATS.find(([id]) => id === riderCat)[1];
     $("#app").innerHTML = `<div class="phone-wrap"><div class="phone">
       <div class="phone-head"><div class="ph-top">
+        <div class="ph-title"><h1>${title}</h1><div class="ph-sub">${esc(rider.name)} · ${DemoCore.dateLabel(DemoCore.todayKey())}</div></div>
         <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
-        <div><h1>${title}</h1><div class="ph-sub">${esc(rider.name)} · ${DemoCore.dateLabel(DemoCore.todayKey())}</div></div>
       </div></div>
       <div class="phone-body">${riderBody()}</div>
       <nav class="bottom-nav" aria-label="Rider categories">
         ${[["today", "⌂", "Today"], ["map", "◎", "Map"], ["history", "☰", "History"], ["requests", "✉", "Requests"]].map(([id, ic, l]) => `<button type="button" class="${riderCat === id ? "active" : ""}" data-action="rider-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
-        <button type="button" data-action="open-drawer"><span class="ic">≡</span>Menu</button>
+        <button type="button" class="${riderCat === "profile" ? "active" : ""}" data-action="rider-cat" data-cat="profile"><span class="ic">◉</span>Profile</button>
       </nav>
     </div></div>${drawerOpen ? phoneDrawer(RIDER_CATS, riderCat, "rider-cat", "Rider App", rider.name + " · " + session.username) : ""}`;
   }
@@ -1852,8 +2029,8 @@ if (typeof document !== "undefined") {
       <div class="mcard"><h3>Security</h3>
       <h3 style="margin-top:16px">Change password</h3>
       <form id="changePasswordForm" style="display:grid;gap:10px;margin-top:8px">
-        <label class="f">Current password<input name="current" type="password" autocomplete="current-password" required></label>
-        <label class="f">New password<input name="next" type="password" autocomplete="new-password" maxlength="128" required></label>
+        ${passwordField("Current password", "current", 'autocomplete="current-password" required')}
+        ${passwordField("New password", "next", 'autocomplete="new-password" maxlength="128" required')}
         <button class="btn block" type="submit">Change password</button>
       </form>
       <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn ghost" data-action="lock-now" style="flex:1">Lock now</button><button type="button" class="btn danger" data-action="logout" style="flex:1">Log out</button></div>
@@ -1865,27 +2042,27 @@ if (typeof document !== "undefined") {
     const unread = state.notifications.filter((n) => n.customerId === c.id && !n.read).length;
     $("#app").innerHTML = `<div class="phone-wrap"><div class="phone">
       <div class="phone-head"><div class="ph-top">
+        <div class="ph-title"><h1>${title}</h1><div class="ph-sub">${esc(c.name)} · ${c.litres} L · ${esc(c.slot)}</div></div>
         <button type="button" class="hamb" data-action="open-drawer" aria-label="Open menu">☰</button>
-        <div><h1>${title}</h1><div class="ph-sub">${esc(c.name)} · ${c.litres} L · ${esc(c.slot)}</div></div>
       </div></div>
       <div class="phone-body">${custBody()}</div>
       <nav class="bottom-nav" aria-label="Customer categories">
         ${[["home", "⌂", "Home"], ["deliveries", "☰", "Deliveries"], ["bill", "▤", "Bill"], ["requests", "✉", "Requests"]].map(([id, ic, l]) => `<button type="button" class="${custCat === id ? "active" : ""}" data-action="cust-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
-        <button type="button" data-action="open-drawer"><span class="ic">≡</span>Menu${unread ? " (" + unread + ")" : ""}</button>
+        <button type="button" class="${custCat === "profile" ? "active" : ""}" data-action="cust-cat" data-cat="profile"><span class="ic">◉</span>Profile</button>
       </nav>
-    </div></div>${drawerOpen ? phoneDrawer(CUST_CATS, custCat, "cust-cat", "Customer App", c.name + " · " + session.username) : ""}`;
+    </div></div>${drawerOpen ? phoneDrawer(CUST_CATS.map(([id, l]) => [id, id === "notifications" && unread ? `Notifications (${unread})` : l]), custCat, "cust-cat", "Customer App", c.name + " · " + session.username) : ""}`;
   }
 
   /* ---------------- Wiring ---------------- */
   function render() {
     persistUi();
     const chip = $("#sessionChip");
-    if (chip) chip.textContent = session && !locked ? (account() ? account().displayName + " · " + session.username : "") : "";
-    if (!session) { $("#app").innerHTML = loginScreen(false); return; }
-    if (locked) { $("#app").innerHTML = loginScreen(true); return; }
+    if (chip) chip.textContent = session && !sessionExpired ? (account() ? account().displayName + " · " + session.username : "") : "";
+    if (!session) { $("#app").innerHTML = loginScreen(false); setupReveal(); return; }
     if (role === "admin") renderAdmin();
     else if (role === "rider") renderRider();
     else renderCustomer();
+    if (sessionExpired) $("#app").insertAdjacentHTML("beforeend", expiredOverlay());
     if (printHtml) $("#app").insertAdjacentHTML("beforeend", `<div class="print-overlay"><div class="print-sheet"><div class="print-actions"><button type="button" class="btn small ghost" data-action="close-print">Close</button><button type="button" class="btn small" data-action="do-print">Print / Save PDF</button></div>${printHtml}</div></div>`);
     if (confirmState) $("#app").insertAdjacentHTML("beforeend", `<div class="confirm-overlay"><div class="confirm-box"><h3>${esc(confirmState.title)}</h3><p class="muted">${esc(confirmState.body)}</p><div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn ghost" data-action="confirm-cancel" style="flex:1">Cancel</button><button type="button" class="btn danger" data-action="confirm-ok" style="flex:1">${esc(confirmState.confirmLabel || "Confirm")}</button></div></div></div>`);
     const gs = $("#globalSearch");
@@ -1927,22 +2104,38 @@ if (typeof document !== "undefined") {
       };
       crt.addEventListener("change", sync); sync();
     }
+    setupReveal();
+    restoreFormsAndScroll();
+    if (sessionExpired && loginPromptOpen) { const p = document.querySelector('.expired-box input[name="password"]'); if (p) p.focus(); }
     if (drawerOpen) { const cb = $(".drawer-close"); if (cb) cb.focus(); }
   }
 
   const ACTIONS = {
     "open-drawer": () => { drawerOpen = true; render(); },
     "close-drawer": () => { drawerOpen = false; render(); },
-    "toggle-pw": () => { showPw = !showPw; render(); const p = document.querySelector('input[name="password"]'); if (p) p.focus(); },
-    "lock-now": () => { locked = true; drawerOpen = false; render(); },
+    "toggle-pw": (el) => {
+      const wrap = el.closest(".pw-wrap");
+      const input = wrap ? wrap.querySelector("input") : null;
+      if (!input) return;
+      const start = input.selectionStart, end = input.selectionEnd;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      el.classList.toggle("is-visible", show);
+      el.setAttribute("aria-pressed", String(show));
+      el.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      input.focus({ preventScroll: true });
+      try { input.setSelectionRange(start, end); } catch { /* selection restore is best-effort */ }
+    },
+    "expired-login": () => { if (sessionExpired) { loginPromptOpen = true; render(); } },
+    "lock-now": () => { drawerOpen = false; expireSession(true); },
     "logout": () => { endSession(); drawerOpen = false; loginError = ""; render(); toast("Signed out."); },
-    "admin-cat": (el) => { adminCat = el.dataset.cat; drawerOpen = false; render(); },
-    "rider-cat": (el) => { riderCat = el.dataset.cat; drawerOpen = false; render(); },
-    "cust-cat": (el) => { custCat = el.dataset.cat; drawerOpen = false; render(); },
-    "preview-rider-tab": (el) => { previewRiderTab = el.dataset.tab; render(); },
-    "preview-cust-tab": (el) => { previewCustTab = el.dataset.tab; render(); },
-    "goto-customer": (el) => { selectedCustomerId = el.dataset.id; adminCat = "customers"; render(); },
-    "goto-payment": (el) => { selectedCustomerId = el.dataset.id; adminCat = "payments"; render(); },
+    "admin-cat": (el) => { navigateWithOpening(() => { adminCat = el.dataset.cat; }); },
+    "rider-cat": (el) => { navigateWithOpening(() => { riderCat = el.dataset.cat; }); },
+    "cust-cat": (el) => { navigateWithOpening(() => { custCat = el.dataset.cat; }); },
+    "preview-rider-tab": (el) => { navigateWithOpening(() => { previewRiderTab = el.dataset.tab; }); },
+    "preview-cust-tab": (el) => { navigateWithOpening(() => { previewCustTab = el.dataset.tab; }); },
+    "goto-customer": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "customers"; }); },
+    "goto-payment": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "payments"; }); },
     "route-slot": (el) => { routeSlot = el.dataset.slot; render(); },
     "cust-slot": (el) => { custSlot = el.dataset.slot; render(); },
     "cust-status": (el) => { custStatus = el.dataset.status; render(); },
@@ -2024,7 +2217,7 @@ if (typeof document !== "undefined") {
     "cust-template": (el) => { const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
     "cust-skip": () => { try { DemoCore.skipTomorrow(state, myCustomer().id); save(); render(); toast(state.settings.monitoringPhase === false ? "Tomorrow skipped. No charge will be added." : "Skip saved. The farm will confirm shortly."); } catch (err) { toast(err.message); } },
     "cust-resume": () => { try { DemoCore.resumeDeliveries(state, myCustomer().id); save(); render(); toast(state.settings.monitoringPhase === false ? "Deliveries resumed." : "Resume saved. The farm will confirm shortly."); } catch (err) { toast(err.message); } },
-    "cust-complaint": (el) => { requestPreset = { type: "Complaint", deliveryId: el.dataset.id }; custCat = "requests"; render(); },
+    "cust-complaint": (el) => { navigateWithOpening(() => { requestPreset = { type: "Complaint", deliveryId: el.dataset.id }; custCat = "requests"; }); },
     "cust-print-bill": () => { const c = myCustomer(); const inv = state.invoices.find((i) => i.customerId === c.id) || { id: "INV-" + c.id, customerId: c.id }; printHtml = invoiceDetailHtml(inv); render(); },
     "map-stop": (el) => { mapStopId = el.dataset.id; render(); },
     "rider-day": (el) => { riderDay = el.dataset.date; render(); },
@@ -2032,11 +2225,22 @@ if (typeof document !== "undefined") {
   };
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-action]");
+    if (sessionExpired) {
+      if (loginPromptOpen && e.target.closest(".expired-box")) {
+        if (el && el.dataset.action === "toggle-pw") { e.preventDefault(); ACTIONS["toggle-pw"](el, e); }
+        return;
+      }
+      if (el && el.dataset.action === "expired-login") {
+        e.preventDefault(); ACTIONS["expired-login"](el, e); return;
+      }
+      e.preventDefault(); loginPromptOpen = true; render(); return;
+    }
     if (!el) return;
     const fn = ACTIONS[el.dataset.action];
     if (fn) { e.preventDefault(); touchSession(); fn(el, e); }
   });
   document.addEventListener("keydown", (e) => {
+    if (sessionExpired) { if (!loginPromptOpen) { loginPromptOpen = true; render(); } return; }
     if (e.key !== "Escape") return;
     if (confirmState) { confirmState = null; render(); }
     else if (printHtml) { printHtml = null; render(); }
@@ -2049,14 +2253,20 @@ if (typeof document !== "undefined") {
     try {
       if (form.id === "loginForm") {
         e.preventDefault();
-        try {
-          const res = DemoCore.login(state, data.username, data.password);
-          save(); startSession(res.account); loginError = ""; showPw = false; render();
-          toast(res.firstLogin ? "Password set. Welcome, " + res.account.displayName + "." : "Welcome back, " + res.account.displayName + ".");
-        } catch (err) { loginError = err.message; render(); }
+        showOpening();
+        setTimeout(() => {
+          try {
+            const wasUnlock = !!session && sessionExpired;
+            const res = DemoCore.login(state, data.username, data.password);
+            save(); startSession(res.account); loginError = "";
+            if (wasUnlock) restoreWorkOnce = true; else resetToMainPages();
+            render(); hideOpening();
+            toast(res.firstLogin ? "Password set. Welcome, " + res.account.displayName + "." : "Welcome back, " + res.account.displayName + ".");
+          } catch (err) { loginError = err.message; if (sessionExpired) loginPromptOpen = true; render(); hideOpening(); }
+        }, 420);
         return;
       }
-      if (!session || locked) { e.preventDefault(); return; }
+      if (!session || locked || sessionExpired) { e.preventDefault(); if (sessionExpired) { loginPromptOpen = true; render(); } return; }
       e.preventDefault();
       touchSession();
       if (form.id === "addCustomerForm") { const c = DemoCore.addCustomer(state, data); selectedCustomerId = c.id; done(c.name + " added and placed on the route."); }
@@ -2116,6 +2326,15 @@ if (typeof document !== "undefined") {
     } catch (err) { toast(err.message || "Something went wrong."); }
   });
 
-  if (session && Date.now() - (session.lastActive || 0) > IDLE_MS) locked = true;
-  render();
+  if (session && Date.now() - (session.lastActive || 0) > IDLE_MS) {
+    sessionExpired = true; locked = true; loginPromptOpen = false; restoreWorkOnce = true;
+    render();
+  } else if (session) {
+    restoreWorkOnce = true;
+    showOpening();
+    render();
+    setTimeout(hideOpening, 420);
+  } else {
+    render();
+  }
 }

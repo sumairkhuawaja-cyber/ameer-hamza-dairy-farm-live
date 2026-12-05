@@ -41,10 +41,30 @@ strong.num{font-variant-numeric:tabular-nums}
 .badge.blue{background:#e6f0fa;color:var(--blue)}
 label.f{display:grid;gap:4px;font-size:12.5px;font-weight:600}
 label.f input,label.f select,label.f textarea,.inp{min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:13.5px;width:100%}
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{padding-right:46px!important}
+.pw-eye{position:absolute;right:6px;bottom:5px;width:34px;height:29px;border:0;border-radius:7px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0}
+.pw-eye:hover{background:var(--green-soft);color:var(--green-dark)}
+.pw-eye:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.pw-eye svg{width:20px;height:20px;display:block}
+.pw-eye .eye-slash{display:none}
+.pw-eye.is-visible{color:var(--green-dark)}
+.pw-eye.is-visible .eye-slash{display:block}
+.opening-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:rgba(243,246,244,.78);backdrop-filter:blur(2px)}
+.opening-text{font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--green-dark);display:inline-flex;align-items:center;gap:8px}
+.opening-text::before{content:"";width:13px;height:13px;border-radius:50%;border:2px solid #cfe3d4;border-top-color:var(--green);animation:opening-spin .7s linear infinite}
+@keyframes opening-spin{to{transform:rotate(360deg)}}
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.opening-text::before{animation:none}}
 textarea.inp{min-height:64px;resize:vertical}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .form-grid .full{grid-column:1/-1}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#10241a;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center}
+.expired-overlay{position:fixed;inset:0;z-index:130;background:rgba(10,25,16,.48);display:grid;place-items:center;padding:16px}
+.expired-box{background:#fff;border-radius:14px;padding:18px;max-width:400px;width:100%;box-shadow:0 18px 44px rgba(0,0,0,.28)}
+.expired-box h3{font-size:16px;margin-bottom:8px}
+.expired-box .btn{margin-top:14px}
 
 /* ---------- Admin portal ---------- */
 .admin-shell{display:grid;grid-template-columns:228px 1fr;min-height:calc(100vh - 50px)}
@@ -116,6 +136,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .phone{width:100%;max-width:430px;background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:640px;box-shadow:0 10px 34px rgba(14,77,46,.10)}
 .phone-head{background:var(--green-dark);color:#fff;padding:14px 16px 12px}
 .phone-head .ph-top{display:flex;align-items:center;gap:10px}
+.phone-head .ph-title{flex:1;min-width:0}
+.phone-head .ph-top .hamb{margin-left:auto}
 .phone-head h1{font-size:16px}
 .phone-head .ph-sub{font-size:12px;color:#b9d4c2;margin-top:2px}
 .phone-body{flex:1;padding:14px 14px 18px;background:#f7faf8;overflow-y:auto}
@@ -182,11 +204,13 @@ select.view-as{max-width:170px}
 }
 
 /* hamburger + drawers */
-.hamb{display:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:19px;line-height:1;color:var(--green-dark);flex:none}
+.hamb{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:19px;line-height:1;color:var(--green-dark);flex:none}
+.admin-top .hamb{margin-left:auto}
 .phone-head .hamb{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;display:inline-flex}
 .drawer-backdrop{position:fixed;inset:0;background:rgba(10,25,16,.45);z-index:80}
-.drawer{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);background:#fff;z-index:90;box-shadow:6px 0 28px rgba(0,0,0,.22);display:flex;flex-direction:column;animation:slidein .18s ease-out}
-@keyframes slidein{from{transform:translateX(-16px);opacity:.4}to{transform:none;opacity:1}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(300px,86vw);background:#fff;z-index:90;box-shadow:-6px 0 28px rgba(0,0,0,.22);display:flex;flex-direction:column;animation:slidein .18s ease-out}
+@keyframes slidein{from{transform:translateX(16px);opacity:.4}to{transform:none;opacity:1}}
+.admin-bottom-nav{display:none}
 .drawer-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--green-dark);color:#fff}
 .drawer-head strong{font-size:14.5px}
 .drawer-head small{display:block;color:#b9d4c2;font-size:12px}
@@ -202,6 +226,11 @@ select.view-as{max-width:170px}
   .admin-shell{grid-template-columns:1fr}
   .sidebar{display:none}
   .hamb{display:inline-flex}
+  .admin-main{padding-bottom:86px}
+  .admin-bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:70;border-top:1px solid var(--line);background:#fff;box-shadow:0 -6px 20px rgba(14,77,46,.08)}
+  .admin-bottom-nav button{flex:1;background:none;border:0;padding:9px 2px 8px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;display:grid;gap:2px;justify-items:center;min-height:56px}
+  .admin-bottom-nav button .ic{font-size:17px;line-height:1}
+  .admin-bottom-nav button.active{color:var(--green-dark)}
 }
 
 /* print sheet + confirm modal + calendar */

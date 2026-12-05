@@ -1012,13 +1012,13 @@ const DemoCore = (() => {
     audit(state, "Delivery note updated · " + c.name, "blue", c.name);
     return c.deliveryNote;
   }
-  function submitPaymentProof(state, customerId, amount, method, note) {
+  function submitPaymentProof(state, customerId, amount, method, note, reference) {
     const c = customerById(state, customerId);
     if (!c) throw new Error("Customer not found");
     const amt = Number(amount);
     if (!amt || amt <= 0) throw new Error("Enter a valid amount.");
     if (!state.paymentProofs) state.paymentProofs = [];
-    const proof = { id: uid("PP"), customerId, amount: amt, method: method || "Bank transfer", note: note || "", status: "Pending", at: todayKey() };
+    const proof = { id: uid("PP"), customerId, amount: amt, method: method || "Easypaisa", note: note || "", reference: reference || "", status: "Pending", at: todayKey() };
     state.paymentProofs.unshift(proof);
     audit(state, "Payment proof submitted · " + c.name + " · " + money(amt), "amber", c.name);
     return proof;
@@ -1284,6 +1284,12 @@ if (typeof document !== "undefined") {
   let routeSearch = "", reqSearch = "", invSearch = "", paySearch = "";
   let selectedInvoiceId = null;
   let paymentPrefillAmount = "";
+  let paymentFormOpen = false;
+  let paymentCustomerId = null;
+  let paymentMethod = "Cash";
+  let paymentReference = "";
+  let paymentPendingSave = null;
+  let selectedProofId = null;
   let printHtml = null;
   let confirmState = null;
   let pendingRestore = null;
@@ -1390,6 +1396,22 @@ if (typeof document !== "undefined") {
     if (now - lastTouchWrite < 5000) return;
     lastTouchWrite = now;
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+  function openPaymentForm(customerId, amount, method, proofId, reference) {
+    showOpening();
+    setTimeout(() => {
+      paymentCustomerId = customerId || null;
+      paymentPrefillAmount = amount || "";
+      paymentMethod = method || "Cash";
+      paymentReference = reference || "";
+      selectedProofId = proofId || null;
+      paymentPendingSave = null;
+      paymentFormOpen = true;
+      adminCat = "payments";
+      render(); hideOpening();
+      const f = $("#paymentForm input[name='amount']");
+      if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); f.select(); }
+    }, 220);
   }
   function expireSession(openPrompt = false) {
     if (!session || sessionExpired) { if (openPrompt) { loginPromptOpen = true; render(); } return; }
@@ -1664,7 +1686,7 @@ if (typeof document !== "undefined") {
       ${reviews.length ? reviews.map((e) => { const c = DemoCore.customerById(state, e.customerId); return `<div class="rowline"><div class="grow"><strong>${esc(c ? c.name : e.customerId)} · ${esc(e.type)}</strong><small>${esc(e.detail)} · ${DemoCore.dateLabel(e.at)}</small></div><button class="btn small" data-action="review-ss-approve" data-id="${e.id}">Apply</button><button class="btn small danger" data-action="review-ss-override" data-id="${e.id}">Override</button></div>`; }).join("") : '<p class="muted">No routine changes are waiting. New customer quantity, skip, pause and resume actions will appear here during Monitoring Phase.</p>'}
       </section>
       <section class="panel"><div class="panel-head"><h3>Payment proofs to confirm</h3><span class="badge ${proofs.length ? "warn" : "ok"}">${proofs.length}</span></div>
-      ${proofs.length ? proofs.map((p) => { const c = DemoCore.customerById(state, p.customerId); return `<div class="rowline"><div class="grow"><strong>${esc(c ? c.name : p.customerId)} · ${M(p.amount)}</strong><small>${esc(p.method)} · ${DemoCore.dateLabel(p.at)}${p.note ? " · " + esc(p.note) : ""}</small></div><button class="btn small" data-action="confirm-proof" data-id="${p.id}">Confirm</button><button class="btn small danger" data-action="reject-proof" data-id="${p.id}">Reject</button></div>`; }).join("") : '<p class="muted">No payment proofs are waiting. Customers submit proof from their Bill screen; only the owner can confirm payment.</p>'}
+      ${proofs.length ? proofs.map((p) => { const c = DemoCore.customerById(state, p.customerId); return `<div class="rowline"><div class="grow"><strong>${esc(c ? c.name : p.customerId)} · ${M(p.amount)}</strong><small>${esc(p.method)} · ${DemoCore.dateLabel(p.at)}${p.reference ? " · Ref " + esc(p.reference) : ""}${p.note ? " · " + esc(p.note) : ""}</small></div><button class="btn small" data-action="confirm-proof" data-id="${p.id}">Confirm</button><button class="btn small danger" data-action="reject-proof" data-id="${p.id}">Reject</button></div>`; }).join("") : '<p class="muted">No payment proofs are waiting. Customers submit proof from their Bill screen; only the owner can confirm payment.</p>'}
       </section>
     </div>
     <section class="panel alert-list"><div class="panel-head"><h3>Exceptions needing attention</h3><span class="badge ${exceptions.length ? "warn" : "ok"}">${exceptions.length ? exceptions.length + " open" : "All clear"}</span></div>
@@ -1970,7 +1992,7 @@ if (typeof document !== "undefined") {
     const recentPayments = state.payments.filter((p) => { const c = DemoCore.customerById(state, p.customerId); return !paySearch || ((c ? c.name : "") + " " + p.method + " " + p.amount).toLowerCase().includes(paySearch.toLowerCase()); });
     return `
     <section class="panel"><div class="panel-head"><h3>Payment proofs awaiting owner confirmation</h3><span class="badge ${proofs.length ? "warn" : "ok"}">${proofs.length}</span><span class="spacer"></span><input class="inp" id="paySearch" placeholder="Search payments or customers…" value="${esc(paySearch)}" style="max-width:260px"></div>
-    ${proofs.length ? proofs.map((p) => { const c = DemoCore.customerById(state, p.customerId); return `<div class="rowline"><div class="grow"><strong>${esc(c ? c.name : p.customerId)} · ${M(p.amount)}</strong><small>${esc(p.method)} · ${DemoCore.dateLabel(p.at)}${p.note ? " · " + esc(p.note) : ""} · outstanding ${M(DemoCore.billFor(state, p.customerId).outstanding)}</small></div><button class="btn small" data-action="confirm-proof" data-id="${p.id}">Confirm payment</button><button class="btn small danger" data-action="reject-proof" data-id="${p.id}">Reject</button></div>`; }).join("") : '<p class="muted">No payment proofs are waiting. A customer proof never marks a bill paid until Shehriyaar confirms it here.</p>'}
+    ${proofs.length ? proofs.map((p) => { const c = DemoCore.customerById(state, p.customerId); return `<div class="rowline"><div class="grow"><strong>${esc(c ? c.name : p.customerId)} · ${M(p.amount)}</strong><small>${esc(p.method)} · ${DemoCore.dateLabel(p.at)}${p.reference ? " · Ref " + esc(p.reference) : ""}${p.note ? " · " + esc(p.note) : ""} · outstanding ${M(DemoCore.billFor(state, p.customerId).outstanding)}</small></div><button class="btn small" data-action="open-proof" data-id="${p.id}">Open payment</button><button class="btn small danger" data-action="reject-proof" data-id="${p.id}">Reject</button></div>`; }).join("") : '<p class="muted">No payment proofs are waiting. A customer proof never marks a bill paid until Shehriyaar confirms it here.</p>'}
     </section>
     <div class="stat-strip four">
       <div class="stat"><span>Outstanding</span><strong>${M(t.outstanding)}</strong><small>${outstandingAll.length} customers</small></div>
@@ -1979,15 +2001,16 @@ if (typeof document !== "undefined") {
       <div class="stat"><span>Paid invoices</span><strong>${paidCount}</strong><small>settled this cycle</small></div>
     </div>
     <div class="grid-2">
-    <section class="panel"><h3 style="margin-bottom:10px">Record payment (owner)</h3>
+    ${paymentFormOpen ? `<section class="panel"><h3 style="margin-bottom:10px">Record payment (owner)</h3>
       <form id="paymentForm" class="form-grid">
-        <label class="f full">Customer<select name="customerId">${state.customers.map((c) => `<option value="${c.id}" ${c.id === selectedCustomerId ? "selected" : ""}>${esc(c.name)} — outstanding ${M(DemoCore.billFor(state, c.id).outstanding)}</option>`).join("")}</select></label>
+        <label class="f full">Customer<select name="customerId" required><option value="" ${!paymentCustomerId ? "selected" : ""}>Select customer</option>${state.customers.map((c) => `<option value="${c.id}" ${c.id === paymentCustomerId ? "selected" : ""}>${esc(c.name)} — outstanding ${M(DemoCore.billFor(state, c.id).outstanding)}</option>`).join("")}</select></label>
         <label class="f">Amount (Rs)<input name="amount" type="number" min="1" required value="${paymentPrefillAmount || ""}" placeholder="e.g. 2500"></label>
-        <label class="f">Method<select name="method"><option>Cash</option><option>Bank transfer</option></select></label>
-        <div class="full"><button class="btn" type="submit">Record payment</button></div>
+        <label class="f">Method<select name="method">${["Easypaisa", "Cash", "Bank transfer"].map((m) => `<option ${paymentMethod === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+        <label class="f full">Reference / transaction ID<input name="reference" value="${esc(paymentReference || "")}" placeholder="Easypaisa transaction ID (if any)"></label>
+        <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Update payment</button>${paymentPendingSave ? '<button class="btn" type="button" data-action="save-payment">Save</button>' : ""}</div>
       </form>
       <p class="muted" style="margin-top:10px">Payments are received by the owner only. Collected so far: ${M(t.collected)}.</p>
-    </section>
+    </section>` : `<section class="panel"><h3 style="margin-bottom:10px">Record payment (owner)</h3><p class="muted">Select Pay from Highest outstanding, or open a customer payment above. The payment details will load here after the opening buffer.</p><button type="button" class="btn small" data-action="open-payment-form">Record payment</button></section>`}
     <section class="panel"><h3 style="margin-bottom:8px">Highest outstanding</h3>
       ${outstanding.map(({ c, b }) => `<div class="rowline ${c.id === selectedCustomerId ? "selected" : ""}"><div class="grow"><strong>${esc(c.name)}</strong><small>${esc(c.area)} · ${c.litres} L · ${esc(c.slot)}</small></div><strong class="num">${M(b.outstanding)}</strong><button class="btn small ghost" data-action="goto-payment" data-id="${c.id}">Pay</button></div>`).join("") || '<p class="muted">No outstanding balances.</p>'}
     </section></div>
@@ -2745,17 +2768,18 @@ if (typeof document !== "undefined") {
         <div class="bl"><span>Paid</span><strong>${M(b.paid)}</strong></div>
         <div class="bl total"><span>Outstanding</span><strong>${M(b.outstanding)}</strong></div>
       </div>
-      <p class="muted" style="margin-top:10px">Pay anytime — no late fee. Payments are received and confirmed by the owner (cash or bank transfer). Bank details are not printed on the bill for now.</p>
+      <p class="muted" style="margin-top:10px">Pay anytime — no late fee. Payments are received and confirmed by the owner (Easypaisa, cash or bank transfer). Bank details are not printed on the bill for now.</p>
       <div class="stop-actions" style="margin-top:10px"><button type="button" class="btn small" data-action="cust-print-bill">Print / download bill</button>
-      <a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". I would like to pay my milk bill of " + M(b.outstanding) + ".")}">Pay via WhatsApp</a></div>
+      <button type="button" class="btn small" data-action="cust-easypaisa">Pay via Easypaisa</button><a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". I would like to pay my milk bill of " + M(b.outstanding) + ".")}">Pay via WhatsApp</a></div>
       </div>
-      <div class="mcard"><h3>Submit payment proof</h3>
-      <p class="muted">After paying, submit the amount here. Your bill updates only after owner confirmation.</p>
+      <div class="mcard" id="easypaisaPay"><h3>Pay via Easypaisa</h3>
+      <p class="muted">Pay by Easypaisa, then submit the amount and transaction ID here. Your payment goes to Admin Payments and your bill updates after owner confirmation.</p>
       <form id="custPaymentProofForm" style="display:grid;gap:10px;margin-top:10px">
-        <label class="f">Amount paid (Rs)<input name="amount" type="number" min="1" required placeholder="e.g. 2000"></label>
-        <label class="f">Method<select name="method"><option>Bank transfer</option><option>Cash</option></select></label>
+        <label class="f">Amount paid (Rs)<input name="amount" type="number" min="1" required value="${b.outstanding || ""}" placeholder="e.g. 2000"></label>
+        <label class="f">Method<select name="method"><option>Easypaisa</option><option>Bank transfer</option><option>Cash</option></select></label>
+        <label class="f">Easypaisa transaction ID<input name="reference" placeholder="e.g. 12345678901"></label>
         <label class="f">Note<input name="note" placeholder="e.g. Paid from my bank account"></label>
-        <button class="btn block" type="submit">Submit for owner confirmation</button>
+        <button class="btn block" type="submit">Submit Easypaisa payment</button>
       </form>
       ${proofs.length ? `<h3 style="margin-top:14px">My payment proofs</h3>${proofs.map((p) => `<div class="hist-row"><div class="grow"><strong>${M(p.amount)}</strong><small>${esc(p.method)} · ${DemoCore.dateLabel(p.at)}${p.note ? " · " + esc(p.note) : ""}</small></div>${statusBadge(p.status)}</div>`).join("")}` : ""}
       </div>
@@ -2979,7 +3003,11 @@ if (typeof document !== "undefined") {
     "preview-rider-tab": (el) => { navigateWithOpening(() => { previewRiderTab = el.dataset.tab; }); },
     "preview-cust-tab": (el) => { navigateWithOpening(() => { previewCustTab = el.dataset.tab; }); },
     "goto-customer": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "customers"; }); },
-    "goto-payment": (el) => { selectedCustomerId = el.dataset.id; adminCat = "payments"; paymentPrefillAmount = DemoCore.billFor(state, el.dataset.id).outstanding; showOpening(); render(); setTimeout(() => { hideOpening(); const f = $("#paymentForm input[name='amount']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); f.select(); } }, 220); },
+    "goto-payment": (el) => { selectedCustomerId = el.dataset.id; openPaymentForm(el.dataset.id, DemoCore.billFor(state, el.dataset.id).outstanding, "Cash", null, ""); },
+    "open-payment-form": () => { openPaymentForm(null, "", "Cash", null, ""); },
+    "open-proof": (el) => { const p = (state.paymentProofs || []).find((x) => x.id === el.dataset.id); if (p) { selectedCustomerId = p.customerId; openPaymentForm(p.customerId, p.amount, p.method, p.id, p.reference || p.note || ""); } },
+    "save-payment": () => { const form = $("#paymentForm"); if (!form || !paymentPendingSave) return; const data = Object.fromEntries(new FormData(form).entries()); if (!data.customerId) { toast("Select a customer first."); return; } const proof = selectedProofId ? (state.paymentProofs || []).find((x) => x.id === selectedProofId) : null; if (proof) { proof.amount = Number(data.amount); proof.method = data.method; proof.reference = data.reference || proof.reference || ""; DemoCore.confirmPaymentProof(state, proof.id); } else { DemoCore.recordPayment(state, data.customerId, data.amount, data.method); } save(); paymentPendingSave = null; selectedProofId = null; paymentCustomerId = null; paymentPrefillAmount = ""; paymentReference = ""; paymentFormOpen = false; showOpening(); render(); setTimeout(hideOpening, 420); toast("Payment saved."); },
+    "cust-easypaisa": () => { const panel = $("#easypaisaPay"); if (panel) { panel.scrollIntoView({ behavior: "smooth", block: "start" }); const f = $("#custPaymentProofForm input[name='amount']"); if (f) setTimeout(() => { f.focus({ preventScroll: true }); f.select(); }, 250); } },
     "route-slot": (el) => { routeSlot = el.dataset.slot; render(); },
     "track-filter": (el) => { trackFilter = el.dataset.filter; render(); },
     "cust-slot": (el) => { custSlot = el.dataset.slot; render(); },
@@ -3139,7 +3167,7 @@ if (typeof document !== "undefined") {
       else if (form.classList.contains("editRiderForm")) { const r = DemoCore.editRider(state, form.dataset.id, data); done("Rider " + r.name + " updated."); }
       else if (form.id === "editCustomerForm") { DemoCore.editCustomer(state, form.dataset.id, data); done("Customer updated."); }
       else if (form.id === "detailPaymentForm") { DemoCore.recordPayment(state, form.dataset.id, data.amount, data.method); done("Payment recorded."); }
-      else if (form.id === "paymentForm") { DemoCore.recordPayment(state, data.customerId, data.amount, data.method); paymentPrefillAmount = ""; done("Payment recorded."); }
+      else if (form.id === "paymentForm") { paymentCustomerId = data.customerId; paymentPrefillAmount = data.amount; paymentMethod = data.method; paymentReference = data.reference || ""; paymentPendingSave = { ...data }; render(); toast("Payment updated. Press Save to save it."); }
       else if (form.id === "stockIssueForm") { DemoCore.stockIssue(state, data.litres); done("Issued milk updated."); }
       else if (form.id === "stockWasteForm") { DemoCore.stockWaste(state, data.litres); done("Wasted milk recorded."); }
       else if (form.id === "riderLocationForm") { DemoCore.addLocationRequest(state, { ...data, source: "Rider" }); done("Location sent for approval."); }
@@ -3157,7 +3185,7 @@ if (typeof document !== "undefined") {
       else if (form.id === "custQuantityForm") { DemoCore.scheduleQuantity(state, myCustomer().id, data.litres, data.fromDate, data.slot); done(state.settings.monitoringPhase === false ? "Quantity change scheduled." : "Change saved. The farm will confirm shortly."); }
       else if (form.id === "custExtraForm") { DemoCore.scheduleExtraMilk(state, myCustomer().id, data.litres, data.date); done(state.settings.monitoringPhase === false ? "Extra milk scheduled." : "Extra milk saved. The farm will confirm shortly."); }
       else if (form.id === "custPauseForm") { DemoCore.pauseDeliveries(state, myCustomer().id, data.fromDate, data.toDate); done(state.settings.monitoringPhase === false ? "Deliveries paused." : "Pause saved. The farm will confirm shortly."); }
-      else if (form.id === "custPaymentProofForm") { DemoCore.submitPaymentProof(state, myCustomer().id, data.amount, data.method, data.note); done("Payment proof submitted for owner confirmation."); }
+      else if (form.id === "custPaymentProofForm") { DemoCore.submitPaymentProof(state, myCustomer().id, data.amount, data.method, data.note, data.reference); done("Payment sent to Admin for confirmation."); }
       else if (form.id === "custDeliveryNoteForm") { DemoCore.setDeliveryNote(state, myCustomer().id, data.deliveryNote); done("Delivery note saved for the rider."); }
       else if (form.id === "custLocationForm") {
         const c = myCustomer();

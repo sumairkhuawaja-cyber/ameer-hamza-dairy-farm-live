@@ -288,6 +288,11 @@ label.f input:focus,label.f select:focus,label.f textarea:focus,.inp:focus{outli
 .phone-head{position:sticky;top:0;z-index:5;flex:none}
 .bottom-nav{position:sticky;bottom:0;z-index:5;flex:none}
 @media (prefers-reduced-motion:reduce){.panel,.mcard,.stat-strip,.mini-stat,.notice,.expired-box,.confirm-box,.print-sheet,.btn,.chip,.nav-item,.drawer-item,.bottom-nav button,.admin-bottom-nav button{transition:none}}
+
+.map-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#edf2ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.map-svg{width:100%;height:auto;display:block}
+.map-pin{cursor:pointer}
+.map-pin:hover{filter:drop-shadow(0 3px 5px rgba(14,77,46,.28))}
 </style>
 </head>
 <body>
@@ -2170,14 +2175,58 @@ if (typeof document !== "undefined") {
   }
   function routeMapSvg(stops, selectedId) {
     const next = stops.find((c) => !state.todayMarks[c.id]);
-    const pts = stops.map((c) => c.mapX + "," + c.mapY).join(" ");
-    let streets = "";
-    for (let i = 1; i < 6; i++) streets += `<line x1="${i * 17}" y1="0" x2="${i * 17}" y2="100" stroke="#d7e4da" stroke-width="1.6"/><line x1="0" y1="${i * 17}" x2="100" y2="${i * 17}" stroke="#d7e4da" stroke-width="1.6"/>`;
-    return `<svg class="map-svg" viewBox="0 0 100 100" role="img" aria-label="Route map">
-      <rect width="100" height="100" fill="#f2f7f3"></rect>${streets}
-      <polyline points="${pts}" fill="none" stroke="#14713f" stroke-width="0.9" stroke-dasharray="2.2 1.5"></polyline>
-      ${stops.map((c, i) => { const m = state.todayMarks[c.id]; const fill = m ? (m.status === "delivered" ? "#14713f" : "#b3261e") : (next && c.id === next.id ? "#d9a441" : "#7d9b88"); const sel = selectedId === c.id; return `<g class="map-pin" data-action="map-stop" data-id="${c.id}"><circle cx="${c.mapX}" cy="${c.mapY}" r="${sel ? 3.4 : 2.2}" fill="${fill}" stroke="#fff" stroke-width="0.7"><title>${i + 1}. ${esc(c.name)}</title></circle><text x="${c.mapX}" y="${c.mapY + 0.9}" text-anchor="middle" font-size="2.4" font-weight="700" fill="#fff">${i + 1}</text></g>`; }).join("")}
-    </svg>`;
+    const px = (c) => 34 + (Number(c.mapX || 50) / 100) * 292;
+    const py = (c) => 34 + (Number(c.mapY || 50) / 100) * 198;
+    const farm = { x: 34, y: 252 };
+    const routePts = [farm, ...stops.map((c) => ({ x: px(c), y: py(c) }))];
+    const routePath = routePts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ");
+    const blocks = [];
+    for (let r = 0; r < 4; r++) {
+      for (let col = 0; col < 5; col++) {
+        const x = 18 + col * 66 + (r % 2) * 8;
+        const y = 18 + r * 58;
+        const park = (r === 1 && col === 3) || (r === 3 && col === 1);
+        blocks.push(`<rect x="${x}" y="${y}" width="48" height="38" rx="5" fill="${park ? "#dcefe0" : "#f4efe4"}" stroke="#e3dcc9" stroke-width="1"/>`);
+        if (park) blocks.push(`<circle cx="${x + 16}" cy="${y + 15}" r="6" fill="#b9dcbf"/><circle cx="${x + 31}" cy="${y + 24}" r="8" fill="#a8d3ae"/>`);
+      }
+    }
+    const roads = `
+      <path d="M0 78 H360 M0 142 H360 M0 206 H360" stroke="#ffffff" stroke-width="13" stroke-linecap="round"/>
+      <path d="M58 0 V270 M126 0 V270 M194 0 V270 M262 0 V270 M326 0 V270" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+      <path d="M-10 248 C80 210 150 176 226 132 C282 100 326 70 370 34" stroke="#fff7d6" stroke-width="17" fill="none" stroke-linecap="round"/>
+      <path d="M-10 248 C80 210 150 176 226 132 C282 100 326 70 370 34" stroke="#f3c969" stroke-width="2" stroke-dasharray="10 8" fill="none"/>
+      <path d="M0 78 H360 M0 142 H360 M0 206 H360 M58 0 V270 M126 0 V270 M194 0 V270 M262 0 V270 M326 0 V270" stroke="#d8dee2" stroke-width="1" stroke-dasharray="7 7" fill="none"/>`;
+    const labels = `
+      <text x="18" y="24" font-size="11" font-weight="800" fill="#40534a">PHASE 8 · ISLAMABAD</text>
+      <text x="238" y="62" font-size="9" font-weight="700" fill="#7a6a35" transform="rotate(-24 238 62)">MAIN BOULEVARD</text>
+      <text x="70" y="72" font-size="8" fill="#7b8a80">Street 4</text>
+      <text x="202" y="136" font-size="8" fill="#7b8a80">Street 9</text>
+      <text x="70" y="200" font-size="8" fill="#7b8a80">Block C</text>
+      <text x="268" y="200" font-size="8" fill="#7b8a80">Block F</text>
+      <g transform="translate(330 18)"><circle r="13" fill="#ffffff" stroke="#d8dee2"/><path d="M0 -9 L4 5 L0 2 L-4 5 Z" fill="#14713f"/><text y="11" text-anchor="middle" font-size="7" font-weight="800" fill="#40534a">N</text></g>`;
+    const pins = stops.map((c, i) => {
+      const m = state.todayMarks[c.id];
+      const isNext = next && c.id === next.id;
+      const fill = m ? (m.status === "delivered" ? "#14713f" : "#b3261e") : (isNext ? "#d97706" : "#5f7f6d");
+      const sel = selectedId === c.id;
+      const x = px(c), y = py(c);
+      const label = sel || isNext ? `<g><rect x="${Math.min(286, Math.max(8, x - 34))}" y="${Math.max(8, y - 38)}" width="76" height="22" rx="7" fill="#ffffff" stroke="#d8dee2"/><text x="${Math.min(324, Math.max(46, x + 4))}" y="${Math.max(22, y - 24)}" text-anchor="middle" font-size="8" font-weight="800" fill="#17251d">${i + 1}. ${esc(c.name.split(" ")[0])}</text></g>` : "";
+      return `<g class="map-pin" data-action="map-stop" data-id="${c.id}" role="button" aria-label="Stop ${i + 1} ${esc(c.name)}">
+        ${isNext ? `<circle cx="${x}" cy="${y}" r="19" fill="rgba(217,119,6,.16)"><animate attributeName="r" values="15;22;15" dur="1.6s" repeatCount="indefinite"/></circle>` : ""}
+        ${sel ? `<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#17251d" stroke-width="2"/>` : ""}
+        <path d="M${x} ${y + 13} C${x - 9} ${y + 2} ${x - 10} ${y - 5} ${x - 10} ${y - 10} A10 10 0 1 1 ${x + 10} ${y - 10} C${x + 10} ${y - 5} ${x + 9} ${y + 2} ${x} ${y + 13}Z" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
+        <circle cx="${x}" cy="${y - 10}" r="6.5" fill="#ffffff"/>
+        <text x="${x}" y="${y - 7}" text-anchor="middle" font-size="8" font-weight="900" fill="${fill}">${i + 1}</text>
+        ${label}<title>${i + 1}. ${esc(c.name)} · ${esc(c.address)}</title></g>`;
+    }).join("");
+    return `<div class="map-wrap"><svg class="map-svg" viewBox="0 0 360 300" role="img" aria-label="Realistic route map for Phase 8 delivery stops">
+      <rect width="360" height="300" fill="#edf2ec"/>${blocks.join("")}${roads}${labels}
+      <path d="${routePath}" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${routePath}" fill="none" stroke="#14713f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <g><circle cx="${farm.x}" cy="${farm.y}" r="13" fill="#0e4d2e" stroke="#ffffff" stroke-width="3"/><text x="${farm.x}" y="${farm.y + 4}" text-anchor="middle" font-size="9" font-weight="900" fill="#ffffff">F</text><text x="${farm.x + 18}" y="${farm.y + 4}" font-size="9" font-weight="800" fill="#0e4d2e">Farm start</text></g>
+      ${pins}
+      <g transform="translate(14 272)"><rect width="332" height="20" rx="8" fill="rgba(255,255,255,.94)" stroke="#d8dee2"/><circle cx="14" cy="10" r="5" fill="#14713f"/><text x="24" y="13" font-size="8" fill="#40534a">Delivered</text><circle cx="86" cy="10" r="5" fill="#d97706"/><text x="96" y="13" font-size="8" fill="#40534a">Next</text><circle cx="142" cy="10" r="5" fill="#5f7f6d"/><text x="152" y="13" font-size="8" fill="#40534a">Pending</text><circle cx="208" cy="10" r="5" fill="#b3261e"/><text x="218" y="13" font-size="8" fill="#40534a">Not at home</text><path d="M282 10 H318" stroke="#14713f" stroke-width="3"/><text x="322" y="13" font-size="8" fill="#40534a">Route</text></g>
+    </svg></div>`;
   }
   function stopActions(c, withNote = false) {
     const m = state.todayMarks[c.id];
@@ -2230,7 +2279,8 @@ if (typeof document !== "undefined") {
       const sel = DemoCore.customerById(state, mapStopId) || next;
       return `<div class="mcard"><h3>Route map — ${DemoCore.dateLabel(state.route.date)}</h3>
       ${routeMapSvg(stops, sel ? sel.id : null)}
-      <p class="muted" style="margin-top:8px">Tap a numbered stop to see its details. Green: delivered · Red: not at home · Amber: next stop.</p></div>
+      <div class="filter-chips" style="margin-top:10px"><span class="chip active">${stops.length} stops</span><span class="chip">${t.deliveredToday} delivered</span><span class="chip">${t.pendingToday} left</span>${next ? `<span class="chip">Next: ${esc(next.name)}</span>` : ""}</div>
+      <p class="muted" style="margin-top:8px">Tap a numbered pin to open that stop. The green line is today's delivery route from the farm.</p></div>
       ${sel ? `<div class="mcard"><h3>Stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>
         ${sel.deliveryNote ? `<p class="muted">Customer note: ${esc(sel.deliveryNote)}</p>` : ""}

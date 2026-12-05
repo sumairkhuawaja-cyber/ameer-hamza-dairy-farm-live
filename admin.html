@@ -304,17 +304,21 @@ body::-webkit-scrollbar{width:9px}
 body::-webkit-scrollbar-thumb{background:var(--green);border-radius:999px}
 body::-webkit-scrollbar-track{background:transparent}
 .phone{position:relative;height:min(760px,calc(100dvh - 86px));min-height:560px}
-.phone-body{scrollbar-width:none;padding-right:14px}
+.phone-body{min-height:0;overscroll-behavior:contain;scrollbar-width:none;padding-right:14px}
 .phone-body::-webkit-scrollbar{display:none}
 .scroll-rail{display:none}
-.bottom-nav{box-shadow:0 -6px 20px rgba(14,77,46,.08)}
+.bottom-nav{position:sticky;bottom:0;z-index:8;flex:none;box-shadow:0 -6px 20px rgba(14,77,46,.08)}
 .quick-actions .btn{background:#fff;color:var(--green-dark);border-color:#c4d6c9}
 .quick-actions .btn:hover{background:var(--green-soft)}
 .quick-actions .btn.qa-active{background:var(--green);color:#fff;border-color:var(--green)}
 .qa-clear.is-on{color:var(--red);border-color:#e3b3ae;background:#fff}
 @media (max-width:760px){
+  .app-strip{min-height:38px;padding:8px 12px;flex-wrap:nowrap}
+  .app-strip-brand{font-size:13px}
   .phone-wrap{padding:0}
   .phone{height:calc(100dvh - 38px);min-height:0;border:0;border-radius:0}
+  .phone-body{min-height:0}
+  .bottom-nav{position:sticky;bottom:0;flex:none}
 }
 
 .map-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#edf2ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
@@ -1330,6 +1334,7 @@ if (typeof document !== "undefined") {
   let requestPreset = null;
   let custTemplateActive = null;
   let riderTemplateActive = null;
+  let riderStopActionActive = null;
   function waNum() { return (state.settings && state.settings.whatsapp) || DemoCore.WHATSAPP_DISPLAY; }
   function waLink(text) { return "https://wa.me/" + waNum().replace(/[^0-9]/g, "").replace(/^0/, "92") + "?text=" + encodeURIComponent(text); }
   function csvDownload(filename, rows) {
@@ -1357,6 +1362,7 @@ if (typeof document !== "undefined") {
     if (work.billActionActive) billActionActive = work.billActionActive;
     if (work.custTemplateActive) custTemplateActive = work.custTemplateActive;
     if (work.riderTemplateActive) riderTemplateActive = work.riderTemplateActive;
+    if (work.riderStopActionActive) riderStopActionActive = work.riderStopActionActive;
     if (work.selectedCustomerId) selectedCustomerId = work.selectedCustomerId;
     if (work.selectedProductId) selectedProductId = work.selectedProductId;
     if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
@@ -1388,6 +1394,7 @@ if (typeof document !== "undefined") {
       if (ui.billActionActive) billActionActive = ui.billActionActive;
       if (ui.custTemplateActive) custTemplateActive = ui.custTemplateActive;
       if (ui.riderTemplateActive) riderTemplateActive = ui.riderTemplateActive;
+      if (ui.riderStopActionActive) riderStopActionActive = ui.riderStopActionActive;
       if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
     }
   } catch { /* fresh session */ }
@@ -1413,7 +1420,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, custTemplateActive, riderTemplateActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, custTemplateActive, riderTemplateActive, riderStopActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1489,7 +1496,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custTemplateActive = null; riderTemplateActive = null; custCalDate = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custTemplateActive = null; riderTemplateActive = null; riderStopActionActive = null; custCalDate = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2584,13 +2591,16 @@ if (typeof document !== "undefined") {
       <g transform="translate(14 302)"><rect width="392" height="20" rx="8" fill="rgba(255,255,255,.95)" stroke="#d8dee2"/><circle cx="14" cy="10" r="5" fill="#14713f"/><text x="24" y="13" font-size="8" fill="#40534a">Delivered</text><circle cx="88" cy="10" r="5" fill="#d97706"/><text x="98" y="13" font-size="8" fill="#40534a">Next</text><circle cx="144" cy="10" r="5" fill="#5f7f6d"/><text x="154" y="13" font-size="8" fill="#40534a">Pending</text><circle cx="210" cy="10" r="5" fill="#b3261e"/><text x="220" y="13" font-size="8" fill="#40534a">Not at home</text><circle cx="292" cy="10" r="5" fill="#2563eb"/><text x="302" y="13" font-size="8" fill="#40534a">Rider</text><path d="M342 10 H372" stroke="#14713f" stroke-width="3"/><text x="376" y="13" font-size="8" fill="#40534a">Route</text></g>
     </svg></div>`;
   }
-  function stopActions(c, withNote = false) {
+  function stopActions(c, withNote = false, scope = "") {
     const m = state.todayMarks[c.id];
     if (m) return `<span class="badge ${m.status === "delivered" ? "ok" : "bad"}">${m.status === "delivered" ? "Delivered · " + M(m.charge) : "Not at home · Rs 0"}</span>`;
+    const nextScope = scope === "next";
+    const active = (action) => nextScope && riderStopActionActive === c.id + ":" + action ? " qa-active" : "";
+    const na = (action) => nextScope ? ` data-na="${action}" data-stop-id="${c.id}"` : "";
     return `${withNote ? `<input class="inp" data-note-for="${c.id}" placeholder="Delivery note (optional)" style="min-height:36px">` : ""}
-      <button type="button" class="btn small" data-action="mark" data-id="${c.id}" data-outcome="delivered">Delivered</button>
-      <button type="button" class="btn small danger" data-action="mark" data-id="${c.id}" data-outcome="not_at_home">Not at home</button>
-      <a class="btn small ghost" target="_blank" rel="noopener" href="${customerWaLink(c, "Assalam-o-Alaikum " + c.name + ", Ameer Hamza Dairy Farm rider is on the way with your milk.")}">WhatsApp</a>`;
+      <button type="button" class="btn small ${nextScope ? "ghost" + active("delivered") : ""}" data-action="mark" data-id="${c.id}" data-outcome="delivered"${na("delivered")}>Delivered</button>
+      <button type="button" class="btn small ${nextScope ? "ghost" + active("not_at_home") : "danger"}" data-action="mark" data-id="${c.id}" data-outcome="not_at_home"${na("not_at_home")}>Not at home</button>
+      <a class="btn small ghost${active("whatsapp")}" target="_blank" rel="noopener"${na("whatsapp")} href="${customerWaLink(c, "Assalam-o-Alaikum " + c.name + ", Ameer Hamza Dairy Farm rider is on the way with your milk.")}">WhatsApp</a>`;
   }
 
   /* ---------------- Rider app ---------------- */
@@ -2614,9 +2624,9 @@ if (typeof document !== "undefined") {
       ${next ? `<div class="mcard next-panel"><h3>Next stop</h3><strong>${esc(next.name)}</strong>
         <p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)}</p>
         ${next.deliveryNote ? `<p class="muted">Customer note: ${esc(next.deliveryNote)}</p>` : ""}
-        <div class="stop-actions">${stopActions(next, true)}
-        <a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a>
-        <a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(next, true)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Well done.</div>'}
+        <div class="stop-actions quick-actions next-stop-actions">${stopActions(next, true, "next")}
+        <a class="btn small ghost ${riderStopActionActive === next.id + ":call" ? "qa-active" : ""}" data-na="call" data-stop-id="${next.id}" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a>
+        <a class="btn small ghost ${riderStopActionActive === next.id + ":directions" ? "qa-active" : ""}" target="_blank" rel="noopener" data-na="directions" data-stop-id="${next.id}" href="${googleMapsUrl(next, true)}">Directions</a><button type="button" class="btn small ghost qa-clear ${riderStopActionActive && riderStopActionActive.startsWith(next.id + ":") ? "is-on" : ""}" data-action="rider-clear-next">Clear</button></div></div>` : '<div class="notice">All stops completed for today. Well done.</div>'}
       <div class="mcard"><h3>Today's route</h3>
       ${stops.map((c, i) => { const m = state.todayMarks[c.id]; return `<div class="stop-row ${m ? (m.status === "delivered" ? "done" : "missed") : next && c.id === next.id ? "next" : ""}">
         <span class="stop-no">${i + 1}</span>
@@ -2647,7 +2657,7 @@ if (typeof document !== "undefined") {
       <div class="filter-chips" style="margin-top:10px">${[["All", "All stops (" + stops.length + ")"], ["Next", "Next (" + (next ? 1 : 0) + ")"], ["Pending", "Pending (" + t.pendingToday + ")"], ["Done", "Done (" + done + ")"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
       <p class="muted" style="margin-top:8px">Tap a pin or stop row to open it. Blue marker is your current rider position on the route.</p></div>
       <div class="mcard"><div class="panel-head"><h3>Admin linked</h3><span class="spacer"></span><span class="live-badge"><i></i>Connected</span></div><p class="muted">Your route comes from Admin. Delivered / Not at home marks update Admin Tracking, the customer bill and customer notification. Requests and new locations go to Admin for reply/approval.</p><div class="stop-actions"><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="requests">Requests</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="addloc">Add location</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="notifications">Notifications</button></div></div>
-      ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(next, true)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
+      ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions quick-actions next-stop-actions">${stopActions(next, true, "next")}<a class="btn small ghost ${riderStopActionActive === next.id + ":call" ? "qa-active" : ""}" data-na="call" data-stop-id="${next.id}" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost ${riderStopActionActive === next.id + ":directions" ? "qa-active" : ""}" target="_blank" rel="noopener" data-na="directions" data-stop-id="${next.id}" href="${googleMapsUrl(next, true)}">Directions</a><button type="button" class="btn small ghost qa-clear ${riderStopActionActive && riderStopActionActive.startsWith(next.id + ":") ? "is-on" : ""}" data-action="rider-clear-next">Clear</button></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
       ${sel ? `<div class="mcard" id="selectedStopPanel"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>
         <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Stops ahead</span><strong>${info.ahead}</strong></div></div>
@@ -3189,6 +3199,7 @@ if (typeof document !== "undefined") {
     "mark": (el) => { const noteEl = document.querySelector(`[data-note-for="${el.dataset.id}"]`); const m = DemoCore.markStop(state, el.dataset.id, el.dataset.outcome, noteEl ? noteEl.value : ""); save(); render(); toast(el.dataset.outcome === "delivered" ? "Delivered · " + M(m.charge) + " added to the bill." : "Marked not at home · Rs 0 charged."); },
     "rider-finish": () => { DemoCore.finishRoute(state); save(); render(); toast("Route finished. Summary saved."); },
     "rider-template": (el) => { riderTemplateActive = el.dataset.type; render(); const type = $("#riderReqType"); const msg = document.querySelector('#riderRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
+    "rider-clear-next": () => { riderStopActionActive = null; persistUi(); document.querySelectorAll(".next-stop-actions .qa-active").forEach((x) => x.classList.remove("qa-active")); document.querySelectorAll(".next-stop-actions .qa-clear").forEach((x) => x.classList.remove("is-on")); },
     "rider-clear-template": () => { riderTemplateActive = null; render(); const type = $("#riderReqType"); const msg = document.querySelector('#riderRequestForm textarea[name="message"]'); if (type) { type.value = "General message"; type.dispatchEvent(new Event("change")); } if (msg) msg.value = ""; },
     "cust-template": (el) => { custTemplateActive = el.dataset.type; requestPreset = { type: el.dataset.type }; render(); const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = el.dataset.type; type.dispatchEvent(new Event("change")); } if (msg) msg.value = el.dataset.message || ""; toast("Template added."); },
     "cust-clear-template": () => { custTemplateActive = null; requestPreset = null; render(); const type = $("#custReqType"); const msg = document.querySelector('#custRequestForm textarea[name="message"]'); if (type) { type.value = "General message"; type.dispatchEvent(new Event("change")); } if (msg) msg.value = ""; },
@@ -3209,6 +3220,8 @@ if (typeof document !== "undefined") {
     if (ta && !sessionExpired) { trackingActionActive = ta.dataset.ta; persistUi(); }
     const ba = e.target.closest("[data-ba]");
     if (ba && !sessionExpired) { billActionActive = ba.dataset.ba; persistUi(); }
+    const naEl = e.target.closest("[data-na]");
+    if (naEl && !sessionExpired) { riderStopActionActive = (naEl.dataset.stopId || naEl.dataset.id) + ":" + naEl.dataset.na; persistUi(); const box = naEl.closest(".next-stop-actions"); if (box) { box.querySelectorAll(".qa-active").forEach((x) => x.classList.remove("qa-active")); naEl.classList.add("qa-active"); const clearBtn = box.querySelector(".qa-clear"); if (clearBtn) clearBtn.classList.add("is-on"); } }
     const el = e.target.closest("[data-action]");
     if (sessionExpired) {
       if (loginPromptOpen && e.target.closest(".expired-box")) {

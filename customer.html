@@ -1279,6 +1279,7 @@ if (typeof document !== "undefined") {
   let custHistFilter = "All";
   let routeSearch = "", reqSearch = "", invSearch = "", paySearch = "";
   let selectedInvoiceId = null;
+  let paymentPrefillAmount = "";
   let printHtml = null;
   let confirmState = null;
   let pendingRestore = null;
@@ -1977,14 +1978,14 @@ if (typeof document !== "undefined") {
     <section class="panel"><h3 style="margin-bottom:10px">Record payment (owner)</h3>
       <form id="paymentForm" class="form-grid">
         <label class="f full">Customer<select name="customerId">${state.customers.map((c) => `<option value="${c.id}" ${c.id === selectedCustomerId ? "selected" : ""}>${esc(c.name)} — outstanding ${M(DemoCore.billFor(state, c.id).outstanding)}</option>`).join("")}</select></label>
-        <label class="f">Amount (Rs)<input name="amount" type="number" min="1" required placeholder="e.g. 2500"></label>
+        <label class="f">Amount (Rs)<input name="amount" type="number" min="1" required value="${paymentPrefillAmount || ""}" placeholder="e.g. 2500"></label>
         <label class="f">Method<select name="method"><option>Cash</option><option>Bank transfer</option></select></label>
         <div class="full"><button class="btn" type="submit">Record payment</button></div>
       </form>
       <p class="muted" style="margin-top:10px">Payments are received by the owner only. Collected so far: ${M(t.collected)}.</p>
     </section>
     <section class="panel"><h3 style="margin-bottom:8px">Highest outstanding</h3>
-      ${outstanding.map(({ c, b }) => `<div class="rowline"><div class="grow"><strong>${esc(c.name)}</strong><small>${esc(c.area)} · ${c.litres} L · ${esc(c.slot)}</small></div><strong class="num">${M(b.outstanding)}</strong><button class="btn small ghost" data-action="goto-payment" data-id="${c.id}">Pay</button></div>`).join("") || '<p class="muted">No outstanding balances.</p>'}
+      ${outstanding.map(({ c, b }) => `<div class="rowline ${c.id === selectedCustomerId ? "selected" : ""}"><div class="grow"><strong>${esc(c.name)}</strong><small>${esc(c.area)} · ${c.litres} L · ${esc(c.slot)}</small></div><strong class="num">${M(b.outstanding)}</strong><button class="btn small ghost" data-action="goto-payment" data-id="${c.id}">Pay</button></div>`).join("") || '<p class="muted">No outstanding balances.</p>'}
     </section></div>
     <section class="panel"><h3 style="margin-bottom:8px">Recent payments</h3>
       <div class="table-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Method</th><th>Received by</th><th class="num">Amount</th></tr></thead><tbody>
@@ -2974,7 +2975,7 @@ if (typeof document !== "undefined") {
     "preview-rider-tab": (el) => { navigateWithOpening(() => { previewRiderTab = el.dataset.tab; }); },
     "preview-cust-tab": (el) => { navigateWithOpening(() => { previewCustTab = el.dataset.tab; }); },
     "goto-customer": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "customers"; }); },
-    "goto-payment": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "payments"; }); },
+    "goto-payment": (el) => { selectedCustomerId = el.dataset.id; adminCat = "payments"; paymentPrefillAmount = DemoCore.billFor(state, el.dataset.id).outstanding; showOpening(); render(); setTimeout(() => { hideOpening(); const f = $("#paymentForm input[name='amount']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); f.select(); } }, 220); },
     "route-slot": (el) => { routeSlot = el.dataset.slot; render(); },
     "track-filter": (el) => { trackFilter = el.dataset.filter; render(); },
     "cust-slot": (el) => { custSlot = el.dataset.slot; render(); },
@@ -3134,7 +3135,7 @@ if (typeof document !== "undefined") {
       else if (form.classList.contains("editRiderForm")) { const r = DemoCore.editRider(state, form.dataset.id, data); done("Rider " + r.name + " updated."); }
       else if (form.id === "editCustomerForm") { DemoCore.editCustomer(state, form.dataset.id, data); done("Customer updated."); }
       else if (form.id === "detailPaymentForm") { DemoCore.recordPayment(state, form.dataset.id, data.amount, data.method); done("Payment recorded."); }
-      else if (form.id === "paymentForm") { DemoCore.recordPayment(state, data.customerId, data.amount, data.method); done("Payment recorded."); }
+      else if (form.id === "paymentForm") { DemoCore.recordPayment(state, data.customerId, data.amount, data.method); paymentPrefillAmount = ""; done("Payment recorded."); }
       else if (form.id === "stockIssueForm") { DemoCore.stockIssue(state, data.litres); done("Issued milk updated."); }
       else if (form.id === "stockWasteForm") { DemoCore.stockWaste(state, data.litres); done("Wasted milk recorded."); }
       else if (form.id === "riderLocationForm") { DemoCore.addLocationRequest(state, { ...data, source: "Rider" }); done("Location sent for approval."); }

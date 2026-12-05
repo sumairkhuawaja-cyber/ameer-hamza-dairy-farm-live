@@ -1680,12 +1680,12 @@ if (typeof document !== "undefined") {
           </tbody></table></div>
         </div>
         <div>
-          <div class="mcard"><h3>Rider being tracked</h3><dl class="kv"><dt>Rider</dt><dd>${esc(selectedRider ? selectedRider.name : "—")}</dd><dt>Phone</dt><dd>${esc(selectedRider ? selectedRider.phone : "—")}</dd><dt>Vehicle</dt><dd>${esc(selectedRider ? selectedRider.vehicle || "—" : "—")}</dd><dt>Route</dt><dd>${state.route.published ? "Published" : "Draft"} · ${stops.length} stops</dd><dt>Stock</dt><dd>Issued ${state.stock.issued} L · Delivered ${t.deliveredLitresToday} L · Returned ${state.stock.returnedConfirmed} L</dd><dt>Admin link</dt><dd>Connected · ${riderRequests} rider request(s) pending · ${riderLocations} location(s) awaiting approval</dd><dt>Last update</dt><dd>${esc(lastRiderUpdate)}</dd></dl></div>
+          <div class="mcard"><h3>Rider being tracked</h3><dl class="kv"><dt>Rider</dt><dd>${esc(selectedRider ? selectedRider.name : "—")}</dd><dt>Phone</dt><dd>${esc(selectedRider ? selectedRider.phone : "—")}</dd><dt>Vehicle</dt><dd>${esc(selectedRider ? selectedRider.vehicle || "—" : "—")}</dd><dt>Route</dt><dd>${state.route.published ? "Published" : "Draft"} · ${stops.length} stops</dd><dt>Stock</dt><dd>Issued ${state.stock.issued} L · Delivered ${t.deliveredLitresToday} L · Returned ${state.stock.returnedConfirmed} L</dd><dt>Admin link</dt><dd>Connected · ${riderRequests} rider request(s) pending · ${riderLocations} location(s) awaiting approval</dd><dt>Last update</dt><dd>${esc(lastRiderUpdate)}</dd><dt>Rider status</dt><dd>${(() => { const live = riderLiveInfo(); return (live.delayed ? "Delayed" : "On route") + " · Heading to " + esc(live.heading) + " · Updated " + esc(live.lastUpdate); })()}</dd></dl></div>
           ${sel ? `<div class="mcard" style="margin-top:10px"><h3>Stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3><p class="muted">${esc(sel.address)} · ${esc(sel.phone)}</p>
             <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta >= 95 ? "Later today" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Outstanding</span><strong>${M(bill.outstanding)}</strong></div></div>
             ${trackingTimeline(sel)}
-            <dl class="kv"><dt>Plan</dt><dd>${sel.litres} L · ${esc(sel.slot)}</dd><dt>Today</dt><dd>${info.mark ? (info.mark.status === "delivered" ? "Delivered · " + M(info.mark.charge) : "Not at home · Rs 0") : "Pending"}</dd><dt>Last delivery</dt><dd>${lastDelivery ? DemoCore.dateLabel(lastDelivery.date) + " · " + lastDelivery.litres + " L" : "No record"}</dd><dt>Open requests</dt><dd>${openRequests}</dd><dt>Location</dt><dd>${state.pendingLocations.some((l) => l.customerId === sel.id && l.status === "PendingApproval") ? "Approval pending" : "Approved"}</dd></dl>
-            <div class="stop-actions"><button type="button" class="btn small" data-action="goto-customer" data-id="${sel.id}">Open full customer</button><a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${DemoCore.whatsappLink("Assalam-o-Alaikum " + sel.name + ", this is Ameer Hamza Dairy Farm.")}">WhatsApp</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div>
+            <dl class="kv"><dt>Plan</dt><dd>${sel.litres} L · ${esc(sel.slot)}</dd><dt>Today</dt><dd>${info.mark ? (info.mark.status === "delivered" ? "Delivered · " + M(info.mark.charge) : "Not at home · Rs 0") : "Pending"}</dd><dt>Last delivery</dt><dd>${lastDelivery ? DemoCore.dateLabel(lastDelivery.date) + " · " + lastDelivery.litres + " L" : "No record"}</dd><dt>Open requests</dt><dd>${openRequests}</dd><dt>Location</dt><dd>${state.pendingLocations.some((l) => l.customerId === sel.id && l.status === "PendingApproval") ? "Approval pending" : "Approved"}</dd><dt>Customer sees</dt><dd>${info.status} · ${info.mark ? "Done" : info.eta >= 95 ? "Later today" : info.eta + " min"} · Rider heading to ${esc(riderLiveInfo().heading)}</dd></dl>
+            <div class="stop-actions"><button type="button" class="btn small" data-action="goto-customer" data-id="${sel.id}">Open full customer</button><a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${DemoCore.whatsappLink("Assalam-o-Alaikum " + sel.name + ", this is Ameer Hamza Dairy Farm.")}">WhatsApp</a><a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(sel, true)}">Directions</a></div>
           </div>` : ""}
           <h3 style="margin:12px 0 6px">Recent tracking updates</h3>
           ${recent.length ? recent.map((a) => `<div class="feed-item"><span class="feed-dot"></span><div><strong>${esc(a.text)}</strong><div class="muted">${DemoCore.dateLabel(a.at)} · ${esc(a.actor || "System")}</div></div></div>`).join("") : '<p class="muted">Tracking updates will appear as riders mark stops.</p>'}
@@ -1717,7 +1717,7 @@ if (typeof document !== "undefined") {
           <div>
             <div class="mini-stats"><div class="mini-stat"><span>Progress</span><strong>${allStops.length ? Math.round(((t.deliveredToday + t.notHomeToday) / allStops.length) * 100) : 0}%</strong></div><div class="mini-stat"><span>Next ETA</span><strong>${nx ? "7 min" : "Done"}</strong></div><div class="mini-stat"><span>Stock left</span><strong>${t.stockVariance} L</strong></div></div>
             <p class="muted">Rider: ${esc(rider.name || "—")} · ${esc(rider.vehicle || "")} · ${esc(rider.phone || "")}</p>
-            ${sel ? `<div class="mcard" style="margin-top:10px"><h3>Stop ${allStops.indexOf(sel) + 1} · ${esc(sel.name)}</h3><p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>${trackingTimeline(sel)}<div class="stop-actions"><button type="button" class="btn small" data-action="goto-customer" data-id="${sel.id}">Open customer</button><a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div></div>` : ""}
+            ${sel ? `<div class="mcard" style="margin-top:10px"><h3>Stop ${allStops.indexOf(sel) + 1} · ${esc(sel.name)}</h3><p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>${trackingTimeline(sel)}<div class="stop-actions"><button type="button" class="btn small" data-action="goto-customer" data-id="${sel.id}">Open customer</button><a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(sel, true)}">Directions</a></div></div>` : ""}
             <h3 style="margin:12px 0 6px">Recent tracking updates</h3>
             ${recent.length ? recent.map((a) => `<div class="feed-item"><span class="feed-dot"></span><div><strong>${esc(a.text)}</strong><div class="muted">${DemoCore.dateLabel(a.at)} · ${esc(a.actor || "System")}</div></div></div>`).join("") : '<p class="muted">Tracking updates will appear as the rider marks stops.</p>'}
           </div>
@@ -2284,6 +2284,31 @@ if (typeof document !== "undefined") {
     </div>`;
   }
 
+
+  function mapCoords(c) {
+    if (c && Number(c.mapLat) && Number(c.mapLng)) return { lat: Number(c.mapLat), lng: Number(c.mapLng) };
+    const n = Math.max(0, state.route.stopIds.indexOf(c ? c.id : ""));
+    const col = n % 15, row = Math.floor(n / 15) % 5;
+    return { lat: 33.5125 + row * 0.00135, lng: 73.0815 + col * 0.00145 };
+  }
+  function googleMapsUrl(c, directions = false) {
+    const p = mapCoords(c);
+    return directions ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat.toFixed(6)},${p.lng.toFixed(6)}` : `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+  }
+  function riderLiveInfo() {
+    const stops = state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean);
+    const next = stops.find((c) => !state.todayMarks[c.id]);
+    const marks = stops.map((c) => state.todayMarks[c.id]).filter(Boolean);
+    const last = marks.slice(-1)[0];
+    const lastAt = last && last.at ? new Date(last.at) : null;
+    const mins = lastAt && !isNaN(lastAt) ? Math.round((Date.now() - lastAt.getTime()) / 60000) : null;
+    const delayed = !!(next && mins !== null && mins > 25 && mins < 720);
+    const prev = next ? stops[stops.indexOf(next) - 1] : stops[stops.length - 1];
+    const a = prev ? mapCoords(prev) : { lat: 33.5095, lng: 73.0795 };
+    const b = next ? mapCoords(next) : a;
+    const coords = { lat: a.lat + (b.lat - a.lat) * 0.58, lng: a.lng + (b.lng - a.lng) * 0.58 };
+    return { next, delayed, lastUpdate: lastAt && !isNaN(lastAt) ? lastAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Route start", heading: next ? `Stop ${stops.indexOf(next) + 1} · ${next.area}` : "Route finished", coords, googleUrl: `https://www.google.com/maps/search/?api=1&query=${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}` };
+  }
   function trackingInfo(c) {
     const stops = state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean);
     const idx = stops.findIndex((x) => x.id === c.id);
@@ -2312,8 +2337,9 @@ if (typeof document !== "undefined") {
         <div class="mini-stat"><span>Quantity</span><strong>${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</strong></div>
       </div>
       ${trackingTimeline(c)}
+      ${(() => { const live = riderLiveInfo(); return `<div class="notice" style="margin-top:10px"><strong>Rider live status:</strong> ${live.delayed ? "Rider delayed — Admin can see this delay in Tracking." : info.mark ? "Delivery completed for today." : "Rider is on route."} Heading to ${esc(live.heading)}. Last update ${esc(live.lastUpdate)}. Stops before you: ${info.ahead}.</div>`; })()}
       <p class="muted">Rider: ${esc(rider.name || "Farm rider")} · ${esc(rider.vehicle || "Delivery bike")} · ${esc(c.slot)} delivery. You will get an app and WhatsApp update when your milk is delivered.</p>
-      <div class="stop-actions"><a class="btn small" href="tel:${esc(String(rider.phone || "").replace(/[^0-9+]/g, ""))}">Call rider</a><a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". Please update me about today's milk delivery.")}">WhatsApp farm</a><button type="button" class="btn small ghost" data-action="cust-cat" data-cat="requests">Need help</button></div>
+      <div class="stop-actions"><a class="btn small" href="tel:${esc(String(rider.phone || "").replace(/[^0-9+]/g, ""))}">Call rider</a><a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". Please update me about today's milk delivery.")}">WhatsApp farm</a><button type="button" class="btn small ghost" data-action="rider-google">Open rider location</button><button type="button" class="btn small ghost" data-action="cust-cat" data-cat="requests">Need help</button></div>
     </div>`;
   }
   function routeMapSvg(stops, selectedId, options = {}) {
@@ -2345,6 +2371,11 @@ if (typeof document !== "undefined") {
       return d;
     };
     const routePath = smoothPath(pts);
+    const nextIdx = next ? stops.indexOf(next) : stops.length - 1;
+    const completedPts = next ? pts.slice(0, nextIdx + 1) : pts;
+    const remainingPts = next ? [{ x: completedPts.length ? completedPts[completedPts.length - 1].x : farm.x, y: completedPts.length ? completedPts[completedPts.length - 1].y : farm.y }, ...pts.slice(nextIdx + 1)] : [];
+    const completedPath = smoothPath(completedPts);
+    const remainingPath = remainingPts.length > 1 ? smoothPath(remainingPts) : "";
     const parcels = [];
     for (let r = 0; r < 5; r++) {
       for (let col = 0; col < 6; col++) {
@@ -2405,7 +2436,7 @@ if (typeof document !== "undefined") {
       const labelY = Math.max(8, y - 46);
       const label = sel || (isNext && !options.customerView) ? `<g filter="url(#mapShadow)"><rect x="${labelX}" y="${labelY}" width="${labelW}" height="30" rx="8" fill="#ffffff" stroke="#d8dee2"/><text x="${labelX + labelW / 2}" y="${labelY + 13}" text-anchor="middle" font-size="8.5" font-weight="900" fill="#17251d">${no}. ${esc(first)}</text><text x="${labelX + labelW / 2}" y="${labelY + 24}" text-anchor="middle" font-size="7.5" fill="#5f7f6d">${status} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</text></g>` : "";
       if (options.customerView && !sel) return `<g><circle cx="${x}" cy="${y}" r="4" fill="${fill}" stroke="#ffffff" stroke-width="1.5"><title>Route stop ${no}</title></circle></g>`;
-      return `<g class="map-pin" data-action="map-stop" data-id="${c.id}" role="button" aria-label="Stop ${no} ${esc(c.name)}">
+      return `<g class="map-pin" data-action="map-pin-google" data-id="${c.id}" role="button" aria-label="Open Google Maps location for stop ${no} ${esc(c.name)}">
         ${isNext ? `<circle cx="${x}" cy="${y}" r="20" fill="rgba(217,119,6,.16)"><animate attributeName="r" values="15;23;15" dur="1.6s" repeatCount="indefinite"/></circle>` : ""}
         ${sel ? `<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="#17251d" stroke-width="2"/>` : ""}
         <path d="M${x} ${y + pr + 4} C${x - pr + 1} ${y + 2} ${x - pr} ${y - 4} ${x - pr} ${y - pr - 1} A${pr} ${pr} 0 1 1 ${x + pr} ${y - pr - 1} C${x + pr} ${y - 4} ${x + pr - 1} ${y + 2} ${x} ${y + pr + 4}Z" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
@@ -2417,11 +2448,12 @@ if (typeof document !== "undefined") {
       <defs><linearGradient id="mapLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3ea"/><stop offset="1" stop-color="#e6eee5"/></linearGradient><filter id="mapShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#17251d" flood-opacity="0.16"/></filter></defs>
       <rect width="420" height="330" fill="url(#mapLand)"/>${parcels.join("")}${roads}${labels}
       <path d="${routePath}" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${routePath}" fill="none" stroke="#14713f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${routePath}" fill="none" stroke="#8fd0a4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"><animate attributeName="stroke-dashoffset" values="24;0" dur="1.2s" repeatCount="indefinite"/></path>
+      ${remainingPath ? `<path d="${remainingPath}" fill="none" stroke="#9db8a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>` : ""}
+      <path d="${completedPath}" fill="none" stroke="#14713f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${completedPath}" fill="none" stroke="#8fd0a4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"><animate attributeName="stroke-dashoffset" values="24;0" dur="1.2s" repeatCount="indefinite"/></path>
       <g transform="translate(${farm.x} ${farm.y})"><circle r="15" fill="#0e4d2e" stroke="#ffffff" stroke-width="3"/><path d="M-7 3 L0 -5 L7 3 V8 H-7 Z" fill="#ffffff"/><text x="20" y="4" font-size="9" font-weight="900" fill="#0e4d2e">Farm start</text></g>
       ${pins}
-      <g transform="translate(${riderPos.x.toFixed(1)} ${riderPos.y.toFixed(1)})"><circle r="13" fill="rgba(37,99,235,.18)"><animate attributeName="r" values="10;16;10" dur="1.5s" repeatCount="indefinite"/></circle><circle r="8" fill="#2563eb" stroke="#ffffff" stroke-width="3"/><text y="3" text-anchor="middle" font-size="7" font-weight="900" fill="#ffffff">R</text></g>
+      <g class="map-pin" data-action="rider-google" role="button" aria-label="Open rider location in Google Maps" transform="translate(${riderPos.x.toFixed(1)} ${riderPos.y.toFixed(1)})"><circle r="13" fill="rgba(37,99,235,.18)"><animate attributeName="r" values="10;16;10" dur="1.5s" repeatCount="indefinite"/></circle><circle r="8" fill="#2563eb" stroke="#ffffff" stroke-width="3"/><text y="3" text-anchor="middle" font-size="7" font-weight="900" fill="#ffffff">R</text></g>
       <g transform="translate(14 302)"><rect width="392" height="20" rx="8" fill="rgba(255,255,255,.95)" stroke="#d8dee2"/><circle cx="14" cy="10" r="5" fill="#14713f"/><text x="24" y="13" font-size="8" fill="#40534a">Delivered</text><circle cx="88" cy="10" r="5" fill="#d97706"/><text x="98" y="13" font-size="8" fill="#40534a">Next</text><circle cx="144" cy="10" r="5" fill="#5f7f6d"/><text x="154" y="13" font-size="8" fill="#40534a">Pending</text><circle cx="210" cy="10" r="5" fill="#b3261e"/><text x="220" y="13" font-size="8" fill="#40534a">Not at home</text><circle cx="292" cy="10" r="5" fill="#2563eb"/><text x="302" y="13" font-size="8" fill="#40534a">Rider</text><path d="M342 10 H372" stroke="#14713f" stroke-width="3"/><text x="376" y="13" font-size="8" fill="#40534a">Route</text></g>
     </svg></div>`;
   }
@@ -2457,13 +2489,13 @@ if (typeof document !== "undefined") {
         ${next.deliveryNote ? `<p class="muted">Customer note: ${esc(next.deliveryNote)}</p>` : ""}
         <div class="stop-actions">${stopActions(next, true)}
         <a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a>
-        <a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.address)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Well done.</div>'}
+        <a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(next, true)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Well done.</div>'}
       <div class="mcard"><h3>Today's route</h3>
       ${stops.map((c, i) => { const m = state.todayMarks[c.id]; return `<div class="stop-row ${m ? (m.status === "delivered" ? "done" : "missed") : next && c.id === next.id ? "next" : ""}">
         <span class="stop-no">${i + 1}</span>
         <div class="stop-main"><strong>${esc(c.name)}</strong><small>${esc(c.address)} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L · ${esc(c.slot)}</small>
         ${c.deliveryNote ? `<small>Customer note: ${esc(c.deliveryNote)}</small>` : ""}
-        <div class="stop-actions">${stopActions(c)}<a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}">Directions</a></div></div></div>`; }).join("")}
+        <div class="stop-actions">${stopActions(c)}<a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(c, true)}">Directions</a></div></div></div>`; }).join("")}
       </div>
       <div class="mcard"><h3>End-of-day summary</h3>
         <div class="bill-lines"><div class="bl"><span>Delivered</span><strong>${t.deliveredToday} stops · ${t.deliveredLitresToday} L</strong></div>
@@ -2488,7 +2520,7 @@ if (typeof document !== "undefined") {
       <div class="filter-chips" style="margin-top:10px">${[["All", "All stops (" + stops.length + ")"], ["Next", "Next (" + (next ? 1 : 0) + ")"], ["Pending", "Pending (" + t.pendingToday + ")"], ["Done", "Done (" + done + ")"]].map(([v, label]) => `<button type="button" class="chip ${riderMapFilter === v ? "active" : ""}" data-action="rider-map-filter" data-filter="${v}">${label}</button>`).join("")}</div>
       <p class="muted" style="margin-top:8px">Tap a pin or stop row to open it. Blue marker is your current rider position on the route.</p></div>
       <div class="mcard"><div class="panel-head"><h3>Admin linked</h3><span class="spacer"></span><span class="live-badge"><i></i>Connected</span></div><p class="muted">Your route comes from Admin. Delivered / Not at home marks update Admin Tracking, the customer bill and customer notification. Requests and new locations go to Admin for reply/approval.</p><div class="stop-actions"><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="requests">Requests</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="addloc">Add location</button><button type="button" class="btn small ghost" data-action="rider-cat" data-cat="notifications">Notifications</button></div></div>
-      ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(next.address)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
+      ${next ? `<div class="mcard next-panel"><h3>Next stop · ${esc(next.name)}</h3><p class="muted">${esc(next.address)} · ${DemoCore.effectiveLitres(next, DemoCore.todayKey())} L · ${esc(next.slot)} · ${esc(next.phone)}</p>${trackingTimeline(next)}<div class="stop-actions">${stopActions(next, true)}<a class="btn small ghost" href="tel:${esc(next.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(next, true)}">Directions</a></div></div>` : '<div class="notice">All stops completed for today. Route tracking is complete.</div>'}
       ${sel ? `<div class="mcard" id="selectedStopPanel"><h3>Selected stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3>
         <p class="muted">${esc(sel.address)} · ${DemoCore.effectiveLitres(sel, DemoCore.todayKey())} L · ${esc(sel.slot)} · ${esc(sel.phone)}</p>
         <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Stops ahead</span><strong>${info.ahead}</strong></div></div>
@@ -2496,7 +2528,7 @@ if (typeof document !== "undefined") {
         ${sel.deliveryNote ? `<p class="muted">Customer note: ${esc(sel.deliveryNote)}</p>` : ""}
         <div class="stop-actions">${stopActions(sel, true)}
         <a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a>
-        <a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div></div>` : ""}
+        <a class="btn small ghost" target="_blank" rel="noopener" href="${googleMapsUrl(sel, true)}">Directions</a></div></div>` : ""}
       <div class="mcard"><h3>Route stops</h3>
       ${visibleStops.slice(0, 24).map((c) => { const m = state.todayMarks[c.id]; const idx = stops.indexOf(c) + 1; return `<div class="stop-row ${m ? (m.status === "delivered" ? "done" : "missed") : next && c.id === next.id ? "next" : ""} ${sel && sel.id === c.id ? "selected" : ""}" data-action="map-stop" data-id="${c.id}" role="button" tabindex="0"><span class="stop-no">${idx}</span><div class="stop-main"><strong>${esc(c.name)}</strong><small>${esc(c.address)} · ${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L · ${esc(c.slot)}</small><div>${m ? statusBadge(m.status) : (next && next.id === c.id ? '<span class="badge warn">Next</span>' : '<span class="badge grey">Pending</span>')}</div></div></div>`; }).join("") || '<p class="muted">No stops in this filter.</p>'}
       ${visibleStops.length > 24 ? '<p class="muted" style="margin-top:8px">Showing first 24 stops in this filter.</p>' : ""}
@@ -3007,6 +3039,8 @@ if (typeof document !== "undefined") {
     "cust-complaint": (el) => { navigateWithOpening(() => { requestPreset = { type: "Complaint", deliveryId: el.dataset.id }; custCat = "requests"; }); },
     "cust-print-bill": () => { const c = myCustomer(); const inv = state.invoices.find((i) => i.customerId === c.id) || { id: "INV-" + c.id, customerId: c.id }; printHtml = invoiceDetailHtml(inv); render(); },
     "map-stop": (el) => { mapStopId = el.dataset.id; render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    "map-pin-google": (el) => { const c = DemoCore.customerById(state, el.dataset.id); mapStopId = el.dataset.id; trackCustomerId = el.dataset.id; if (c) window.open(googleMapsUrl(c), "_blank", "noopener"); render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    "rider-google": () => { window.open(riderLiveInfo().googleUrl, "_blank", "noopener"); },
     "rider-day": (el) => { riderDay = el.dataset.date; render(); },
     "read-note": (el) => { DemoCore.markNotificationRead(state, el.dataset.id); save(); render(); },
   };

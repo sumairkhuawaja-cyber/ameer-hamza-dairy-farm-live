@@ -1297,6 +1297,7 @@ if (typeof document !== "undefined") {
   let custCat = "home";
   let quickActionActive = null;
   let trackingActionActive = null;
+  let billActionActive = null;
   let drawerOpen = false;
   let selectedCustomerId = state.customers[0]?.id;
   let selectedProductId = null;
@@ -1349,6 +1350,7 @@ if (typeof document !== "undefined") {
     if (work.custCat) custCat = work.custCat;
     if (work.quickActionActive) quickActionActive = work.quickActionActive;
     if (work.trackingActionActive) trackingActionActive = work.trackingActionActive;
+    if (work.billActionActive) billActionActive = work.billActionActive;
     if (work.selectedCustomerId) selectedCustomerId = work.selectedCustomerId;
     if (work.selectedProductId) selectedProductId = work.selectedProductId;
     if (work.selectedInvoiceId) selectedInvoiceId = work.selectedInvoiceId;
@@ -1377,6 +1379,7 @@ if (typeof document !== "undefined") {
       if (ui.custCat) custCat = ui.custCat;
       if (ui.quickActionActive) quickActionActive = ui.quickActionActive;
       if (ui.trackingActionActive) trackingActionActive = ui.trackingActionActive;
+      if (ui.billActionActive) billActionActive = ui.billActionActive;
       if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
     }
   } catch { /* fresh session */ }
@@ -1402,7 +1405,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, billActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1478,7 +1481,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; custCalDate = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; billActionActive = null; custCalDate = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2838,8 +2841,8 @@ if (typeof document !== "undefined") {
         <div class="bl total"><span>Outstanding</span><strong>${M(b.outstanding)}</strong></div>
       </div>
       <p class="muted" style="margin-top:10px">Pay anytime — no late fee. Payments are received and confirmed by the owner (Easypaisa, cash or bank transfer). Bank details are not printed on the bill for now.</p>
-      <div class="stop-actions" style="margin-top:10px"><button type="button" class="btn small" data-action="cust-print-bill">Print / download bill</button>
-      <button type="button" class="btn small" data-action="cust-easypaisa">Pay via Easypaisa</button><a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". I would like to pay my milk bill of " + M(b.outstanding) + ".")}">Pay via WhatsApp</a></div>
+      <div class="stop-actions quick-actions bill-actions" style="margin-top:10px"><button type="button" class="btn small ghost ${billActionActive === "print" ? "qa-active" : ""}" data-action="cust-print-bill" data-ba="print">Print / download bill</button>
+      <button type="button" class="btn small ghost ${billActionActive === "easypaisa" ? "qa-active" : ""}" data-action="cust-easypaisa" data-ba="easypaisa">Pay via Easypaisa</button><a class="btn small ghost ${billActionActive === "whatsapp" ? "qa-active" : ""}" target="_blank" rel="noopener" data-ba="whatsapp" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". I would like to pay my milk bill of " + M(b.outstanding) + ".")}">Pay via WhatsApp</a><button type="button" class="btn small ghost qa-clear ${billActionActive ? "is-on" : ""}" data-action="cust-clear-bill">Clear</button></div>
       </div>
       <div class="mcard" id="easypaisaPay"><h3>Pay via Easypaisa</h3>
       <p class="muted">Pay by Easypaisa, then submit the amount and transaction ID here. Your payment goes to Admin Payments and your bill updates after owner confirmation.</p>
@@ -3071,6 +3074,7 @@ if (typeof document !== "undefined") {
     "cust-cat": (el) => { navigateWithOpening(() => { custCat = el.dataset.cat; }); },
     "cust-clear-quick": () => { quickActionActive = null; render(); },
     "cust-clear-tracking": () => { trackingActionActive = null; render(); },
+    "cust-clear-bill": () => { billActionActive = null; render(); },
     "preview-rider-tab": (el) => { navigateWithOpening(() => { previewRiderTab = el.dataset.tab; }); },
     "preview-cust-tab": (el) => { navigateWithOpening(() => { previewCustTab = el.dataset.tab; }); },
     "goto-customer": (el) => { navigateWithOpening(() => { selectedCustomerId = el.dataset.id; adminCat = "customers"; }); },
@@ -3190,6 +3194,8 @@ if (typeof document !== "undefined") {
     if (qa && !sessionExpired) { quickActionActive = qa.dataset.qa; persistUi(); }
     const ta = e.target.closest("[data-ta]");
     if (ta && !sessionExpired) { trackingActionActive = ta.dataset.ta; persistUi(); }
+    const ba = e.target.closest("[data-ba]");
+    if (ba && !sessionExpired) { billActionActive = ba.dataset.ba; persistUi(); }
     const el = e.target.closest("[data-action]");
     if (sessionExpired) {
       if (loginPromptOpen && e.target.closest(".expired-box")) {

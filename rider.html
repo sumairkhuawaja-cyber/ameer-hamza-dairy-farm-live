@@ -2730,6 +2730,7 @@ if (typeof document !== "undefined") {
           <button type="button" class="btn small ghost" data-action="cust-skip">Skip tomorrow</button>
           <button type="button" class="btn small ghost" data-action="cust-cat" data-cat="plan">Pause deliveries</button>
           <button type="button" class="btn small ghost" data-action="cust-cat" data-cat="bill">View bill</button>
+          <button type="button" class="btn small" data-action="cust-easypaisa">Pay via Easypaisa</button>
           <button type="button" class="btn small ghost" data-action="cust-cat" data-cat="deliveries">Track today delivery</button>
           <button type="button" class="btn small ghost" data-action="cust-cat" data-cat="requests">Send request</button>
           <a class="btn small ghost" target="_blank" rel="noopener" href="${waLink("Assalam-o-Alaikum, this is " + c.name + ". I need help with my milk delivery.")}">WhatsApp farm</a>
@@ -3007,7 +3008,7 @@ if (typeof document !== "undefined") {
     "open-payment-form": () => { openPaymentForm(null, "", "Cash", null, ""); },
     "open-proof": (el) => { const p = (state.paymentProofs || []).find((x) => x.id === el.dataset.id); if (p) { selectedCustomerId = p.customerId; openPaymentForm(p.customerId, p.amount, p.method, p.id, p.reference || p.note || ""); } },
     "save-payment": () => { const form = $("#paymentForm"); if (!form || !paymentPendingSave) return; const data = Object.fromEntries(new FormData(form).entries()); if (!data.customerId) { toast("Select a customer first."); return; } const proof = selectedProofId ? (state.paymentProofs || []).find((x) => x.id === selectedProofId) : null; if (proof) { proof.amount = Number(data.amount); proof.method = data.method; proof.reference = data.reference || proof.reference || ""; DemoCore.confirmPaymentProof(state, proof.id); } else { DemoCore.recordPayment(state, data.customerId, data.amount, data.method); } save(); paymentPendingSave = null; selectedProofId = null; paymentCustomerId = null; paymentPrefillAmount = ""; paymentReference = ""; paymentFormOpen = false; showOpening(); render(); setTimeout(hideOpening, 420); toast("Payment saved."); },
-    "cust-easypaisa": () => { const panel = $("#easypaisaPay"); if (panel) { panel.scrollIntoView({ behavior: "smooth", block: "start" }); const f = $("#custPaymentProofForm input[name='amount']"); if (f) setTimeout(() => { f.focus({ preventScroll: true }); f.select(); }, 250); } },
+    "cust-easypaisa": () => { const openPay = () => { const panel = $("#easypaisaPay"); if (panel) { panel.scrollIntoView({ behavior: "smooth", block: "start" }); const f = $("#custPaymentProofForm input[name='amount']"); if (f) setTimeout(() => { f.focus({ preventScroll: true }); f.select(); }, 250); } }; if (custCat !== "bill") { navigateWithOpening(() => { custCat = "bill"; }); setTimeout(openPay, 320); } else openPay(); },
     "route-slot": (el) => { routeSlot = el.dataset.slot; render(); },
     "track-filter": (el) => { trackFilter = el.dataset.filter; render(); },
     "cust-slot": (el) => { custSlot = el.dataset.slot; render(); },

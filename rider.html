@@ -314,12 +314,22 @@ label.f input:focus,label.f select:focus,label.f textarea:focus,.inp:focus{outli
 .track-steps strong{display:block;font-size:11px;line-height:1.2}
 .track-steps small{display:block;font-size:10.5px;margin-top:2px}
 @media (max-width:560px){.track-steps{grid-template-columns:1fr;text-align:left}.track-steps li{padding:2px 0 8px 26px;text-align:left}.track-steps li::before{top:16px;left:8px;width:3px;height:100%}.track-steps li span{left:0;transform:none}}
+
+/* Compact one-row brand writing */
+body{font-size:13.5px;line-height:1.42}
+.app-strip-brand,.side-brand strong,.drawer-head strong,.phone-head h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.app-strip-brand{font-size:13px}
+.side-brand strong{font-size:13.5px;line-height:1.15}
+.side-brand span{font-size:11.5px}
+.drawer-head strong{font-size:13.5px}
+.phone-head h1{font-size:15px}
+h1{font-size:18px} h3{font-size:14px}
 </style>
 </head>
 <body>
   <div class="app-strip">
     <span class="app-strip-brand">Ameer Hamza Dairy Farm</span>
-    <span class="app-strip-note">Farmhouse Phase 8, Islamabad · Fresh milk Rs 230/L · WhatsApp 0304 0200070</span>
+    <span class="app-strip-note">Farmhouse Phase 8, Islamabad</span>
     <span id="sessionChip" class="app-strip-note" style="flex:none;text-align:right"></span>
   </div>
   <div id="app" aria-live="polite"></div>
@@ -1499,7 +1509,7 @@ if (typeof document !== "undefined") {
       <aside class="sidebar" aria-label="Admin categories">
         <div class="side-brand"><strong>Ameer Hamza Dairy Farm</strong><span>Admin Portal · Farmhouse Phase 8</span></div>
         ${nav}
-        <div class="side-foot">Fresh milk Rs 230/L<br>WhatsApp ${DemoCore.WHATSAPP_DISPLAY}</div>
+        
       </aside>
       <main class="admin-main">
         <div class="admin-top">
@@ -2205,7 +2215,7 @@ if (typeof document !== "undefined") {
           <button type="button" class="btn small ghost" data-action="lock-now">Lock now</button>
           <button type="button" class="btn small danger" data-action="logout">Log out</button>
         </div>
-        <div style="margin-top:8px">Ameer Hamza Dairy Farm · WhatsApp ${DemoCore.WHATSAPP_DISPLAY}</div>
+        <div style="margin-top:8px">Ameer Hamza Dairy Farm</div>
       </div>
     </div>`;
   }

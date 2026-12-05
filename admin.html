@@ -1266,6 +1266,9 @@ if (typeof document !== "undefined") {
   let drawerOpen = false;
   let selectedCustomerId = state.customers[0]?.id;
   let selectedProductId = null;
+  let productFormOpen = false;
+  let productPendingSave = null;
+  let productDraft = null;
   let custSearch = "", custSlot = "All", custStatus = "All";
   let routeSlot = "All";
   let trackFilter = "All";
@@ -1330,6 +1333,7 @@ if (typeof document !== "undefined") {
       if (ui.selectedCustomerId) selectedCustomerId = ui.selectedCustomerId;
     }
   } catch { /* fresh session */ }
+  if (selectedProductId) productFormOpen = true;
   function captureForms() {
     const forms = {};
     document.querySelectorAll("#app form").forEach((form, idx) => {
@@ -1767,6 +1771,7 @@ if (typeof document !== "undefined") {
   function adminProducts() {
     const products = state.products || [];
     const sel = products.find((p) => p.id === selectedProductId) || null;
+    const formProduct = productDraft || sel;
     const visibleCount = products.filter((p) => p.visible !== false).length;
     return `<div class="stat-strip four">
       <div class="stat"><span>Products & plans</span><strong>${products.length}</strong><small>Catalogue records</small></div>
@@ -1775,23 +1780,23 @@ if (typeof document !== "undefined") {
       <div class="stat"><span>Milk price</span><strong>${M(DemoCore.price(state))}</strong><small>Per litre · same for all</small></div>
     </div>
     <div class="grid-2">
-      <section class="panel"><div class="panel-head"><h3>Products & plans</h3><span class="spacer"></span><span class="badge ok">${visibleCount} visible</span></div>
+      <section class="panel" ${productFormOpen ? "" : 'style="grid-column:1/-1"'}><div class="panel-head"><h3>Products & plans</h3><span class="spacer"></span><span class="badge ok">${visibleCount} visible</span><button type="button" class="btn small" data-action="clear-product">Add New Product</button></div>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th class="num">Litres</th><th class="num">Price</th><th>Status</th><th></th></tr></thead><tbody>
         ${products.map((p) => `<tr class="clickable ${sel && sel.id === p.id ? "selected" : ""}" data-action="select-product" data-id="${p.id}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.description || "")}</div></td><td>${esc(p.kind)}</td><td class="num">${p.litres} L</td><td class="num">${M(p.price)}</td><td>${p.visible !== false ? '<span class="badge ok">Visible</span>' : '<span class="badge grey">Hidden</span>'}</td><td><button class="btn small ghost" data-action="select-product" data-id="${p.id}">Edit</button></td></tr>`).join("")}
         </tbody></table></div>
       </section>
-      <section class="panel"><h3 style="margin-bottom:10px">${sel ? "Edit product / plan" : "Add product / plan"}</h3>
+      ${productFormOpen ? `<section class="panel"><h3 style="margin-bottom:10px">${sel ? "Edit product / plan" : "Add product / plan"}</h3>
         <form id="productForm" data-id="${sel ? sel.id : ""}" class="form-grid">
-          <label class="f full">Name<input name="name" required value="${sel ? esc(sel.name) : ""}" placeholder="Fresh Cow Milk 1 L"></label>
-          <label class="f">Type<select name="kind"><option ${sel && sel.kind === "Milk pack" ? "selected" : ""}>Milk pack</option><option ${sel && sel.kind === "Subscription plan" ? "selected" : ""}>Subscription plan</option></select></label>
-          <label class="f">Litres<input name="litres" type="number" step="0.5" min="0.5" required value="${sel ? sel.litres : 1}"></label>
-          <label class="f">Price (Rs)<input name="price" type="number" min="0" required value="${sel ? sel.price : DemoCore.price(state)}"></label>
-          <label class="f">Visibility<select name="visible"><option value="true" ${!sel || sel.visible !== false ? "selected" : ""}>Visible</option><option value="false" ${sel && sel.visible === false ? "selected" : ""}>Hidden</option></select></label>
-          <label class="f full">Description<input name="description" value="${sel ? esc(sel.description || "") : ""}" placeholder="Short customer-facing description"></label>
-          <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="submit">${sel ? "Update product" : "Add product"}</button>${sel ? `<button class="btn small ghost" type="button" data-action="toggle-product-visible" data-id="${sel.id}">${sel.visible !== false ? "Hide product" : "Show product"}</button><button class="btn small danger" type="button" data-action="remove-product" data-id="${sel.id}">Remove</button><button class="btn small ghost" type="button" data-action="clear-product">New product</button>` : ""}</div>
+          <label class="f full">Name<input name="name" required value="${formProduct ? esc(formProduct.name || "") : ""}" placeholder="Fresh Cow Milk 1 L"></label>
+          <label class="f">Type<select name="kind"><option ${formProduct && formProduct.kind === "Milk pack" ? "selected" : ""}>Milk pack</option><option ${formProduct && formProduct.kind === "Subscription plan" ? "selected" : ""}>Subscription plan</option></select></label>
+          <label class="f">Litres<input name="litres" type="number" step="0.5" min="0.5" required value="${formProduct ? formProduct.litres : 1}"></label>
+          <label class="f">Price (Rs)<input name="price" type="number" min="0" required value="${formProduct ? formProduct.price : DemoCore.price(state)}"></label>
+          <label class="f">Visibility<select name="visible"><option value="true" ${!formProduct || formProduct.visible !== false && formProduct.visible !== "false" ? "selected" : ""}>Visible</option><option value="false" ${formProduct && (formProduct.visible === false || formProduct.visible === "false") ? "selected" : ""}>Hidden</option></select></label>
+          <label class="f full">Description<input name="description" value="${formProduct ? esc(formProduct.description || "") : ""}" placeholder="Short customer-facing description"></label>
+          <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="submit">${sel ? "Update product" : "Add product"}</button>${!sel && productPendingSave ? '<button class="btn small" type="button" data-action="save-product">Save</button>' : ""}${sel ? `<button class="btn small ghost" type="button" data-action="toggle-product-visible" data-id="${sel.id}">${sel.visible !== false ? "Hide product" : "Show product"}</button><button class="btn small danger" type="button" data-action="remove-product" data-id="${sel.id}">Remove</button>${productPendingSave ? '<button class="btn small" type="button" data-action="save-product">Save</button>' : ""}` : ""}</div>
         </form>
         <p class="muted" style="margin-top:10px">Hidden products stay in Admin records but do not appear in the Customer App plan list. Real listings can replace these records later without changing the screen structure.</p>
-      </section>
+      </section>` : ""}
     </div>`;
   }
   function adminCustomers() {
@@ -2981,8 +2986,9 @@ if (typeof document !== "undefined") {
     "track-customer": (el) => { trackCustomerId = el.dataset.id; mapStopId = el.dataset.id; render(); },
     "rider-map-filter": (el) => { riderMapFilter = el.dataset.filter; mapStopId = null; render(); },
     "toggle-customer-active": (el) => { const c = DemoCore.customerById(state, el.dataset.id); DemoCore.editCustomer(state, el.dataset.id, { active: !c.active }); save(); render(); toast(c.active ? "Plan paused for " + c.name + "." : "Plan resumed for " + c.name + "."); },
-    "select-product": (el) => { selectedProductId = el.dataset.id; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
-    "clear-product": () => { selectedProductId = null; render(); },
+    "select-product": (el) => { selectedProductId = el.dataset.id; productFormOpen = true; productPendingSave = null; productDraft = null; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
+    "clear-product": () => { selectedProductId = null; productFormOpen = true; productPendingSave = null; productDraft = null; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
+    "save-product": () => { const form = $("#productForm"); if (!form || !productPendingSave) return; const data = Object.fromEntries(new FormData(form).entries()); const p = form.dataset.id ? DemoCore.editProduct(state, form.dataset.id, data) : DemoCore.addProduct(state, data); save(); productPendingSave = null; productDraft = null; selectedProductId = null; productFormOpen = false; showOpening(); render(); setTimeout(hideOpening, 420); toast("Product saved."); },
     "toggle-product-visible": (el) => { const p = (state.products || []).find((x) => x.id === el.dataset.id); const next = !(p && p.visible !== false); DemoCore.setProductVisible(state, el.dataset.id, next); save(); render(); toast(next ? "Product shown." : "Product hidden."); },
     "remove-product": (el) => { const p = (state.products || []).find((x) => x.id === el.dataset.id); confirmState = { title: "Remove product?", body: "Remove " + (p ? p.name : "this product") + " from the catalogue? This cannot be undone from this screen.", confirmLabel: "Remove", action: "remove-product", id: el.dataset.id }; render(); },
     "approve-loc": (el) => { const c = DemoCore.approveLocation(state, el.dataset.id); save(); render(); toast(c ? c.name + " approved and added to the route." : "Already handled."); },
@@ -3009,7 +3015,7 @@ if (typeof document !== "undefined") {
       confirmState = null;
       if (action === "remove-product") {
         DemoCore.removeProduct(state, confirmId);
-        if (selectedProductId === confirmId) selectedProductId = null;
+        if (selectedProductId === confirmId) { selectedProductId = null; productFormOpen = false; productPendingSave = null; productDraft = null; }
         save(); render(); toast("Product removed.");
       } else if (action === "reset") {
         const hashes = {};
@@ -3136,7 +3142,7 @@ if (typeof document !== "undefined") {
         DemoCore.sendRequest(state, { fromRole: "rider", fromId: rider.id, fromName: rider.name, type: data.type, message: data.message, locName: data.locName, locPhone: data.locPhone, locAddress: data.locAddress, locLitres: data.locLitres, locSlot: data.locSlot });
         done("Request sent to the farm office.");
       }
-      else if (form.id === "productForm") { const p = form.dataset.id ? DemoCore.editProduct(state, form.dataset.id, data) : DemoCore.addProduct(state, data); selectedProductId = p.id; done(form.dataset.id ? "Product updated." : "Product added."); }
+      else if (form.id === "productForm") { productDraft = { ...data, visible: data.visible === "true" }; productPendingSave = { id: form.dataset.id || null, data: { ...data } }; render(); toast(form.dataset.id ? "Product updated. Press Save to save it." : "Product ready. Press Save to save it."); }
       else if (form.id === "backendForm") { DemoCore.updateBackend(state, data.apiBase); done("Backend setting saved."); }
       else if (form.id === "settingsForm") { DemoCore.updateSettings(state, data); done("Settings saved."); }
       else if (form.id === "customerNoteForm") { DemoCore.addCustomerNote(state, form.dataset.id, data.text); done("Note added."); }

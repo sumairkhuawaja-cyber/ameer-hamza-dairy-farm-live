@@ -3075,6 +3075,15 @@ if (typeof document !== "undefined") {
     if (drawerOpen) { const cb = $(".drawer-close"); if (cb) cb.focus(); }
   }
 
+  function scrollToViewPanel(panel) {
+    if (!panel) return;
+    panel.classList.add("in", "view-highlight");
+    const body = panel.closest(".phone-body");
+    if (body) body.scrollTo({ top: Math.max(0, panel.offsetTop - 10), behavior: "smooth" });
+    else window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - 54), behavior: "smooth" });
+    setTimeout(() => panel.classList.remove("view-highlight"), 1800);
+  }
+
   const ACTIONS = {
     "open-drawer": () => { drawerOpen = true; render(); },
     "close-drawer": () => { drawerOpen = false; render(); },
@@ -3117,7 +3126,7 @@ if (typeof document !== "undefined") {
     "cust-clear-delivery-filters": () => { custHistFilter = "All"; custCalDate = null; render(); },
     "cust-cal-day": (el) => { custCalDate = el.dataset.date; render(); const target = document.getElementById("custDeliveryRow-" + custCalDate) || $("#custDeliveryHistory") || $("#custCalDetail"); if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "cust-clear-cal": () => { custCalDate = null; render(); const panel = $("#custDeliveryHistory"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
-    "select-customer": (el) => { selectedCustomerId = el.dataset.id; render(); const panel = $("#customerDetailPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    "select-customer": (el) => { selectedCustomerId = el.dataset.id; render(); scrollToViewPanel($("#customerDetailPanel")); },
     "clear-customer": () => { selectedCustomerId = null; render(); },
     "clear-customer-filters": () => { custSearch = ""; custSlot = "All"; custStatus = "All"; render(); },
     "track-rider": (el) => { trackRiderId = el.dataset.id; render(); },
@@ -3217,7 +3226,7 @@ if (typeof document !== "undefined") {
     "map-stop": (el) => { mapStopId = el.dataset.id; render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "map-pin-google": (el) => { const c = DemoCore.customerById(state, el.dataset.id); mapStopId = el.dataset.id; trackCustomerId = el.dataset.id; if (c) window.open(googleMapsUrl(c), "_blank", "noopener"); render(); const panel = $("#selectedStopPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "rider-google": () => { window.open(riderLiveInfo().googleUrl, "_blank", "noopener"); },
-    "rider-day": (el) => { riderDay = el.dataset.date; render(); const panel = $("#riderHistoryDetail"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    "rider-day": (el) => { riderDay = el.dataset.date; render(); scrollToViewPanel($("#riderHistoryDetail")); },
     "read-note": (el) => { DemoCore.markNotificationRead(state, el.dataset.id); save(); render(); },
   };
   document.addEventListener("click", (e) => {

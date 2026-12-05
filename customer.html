@@ -3079,8 +3079,10 @@ if (typeof document !== "undefined") {
     if (!panel) return;
     panel.classList.add("in", "view-highlight");
     const body = panel.closest(".phone-body");
-    if (body) body.scrollTo({ top: Math.max(0, panel.offsetTop - 10), behavior: "smooth" });
-    else window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - 54), behavior: "smooth" });
+    requestAnimationFrame(() => {
+      if (body) body.scrollTo({ top: Math.max(0, body.scrollTop + panel.getBoundingClientRect().top - body.getBoundingClientRect().top - 10), behavior: "smooth" });
+      else window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - 54), behavior: "smooth" });
+    });
     setTimeout(() => panel.classList.remove("view-highlight"), 1800);
   }
 

@@ -50,6 +50,13 @@ body.videoFull{overflow:hidden}
  .footerGrid{gap:18px}
  .topbar{font-size:12px}
 }
+
+/* Video fills its box exactly */
+.videoBox{aspect-ratio:9/16;width:100%;max-width:420px;margin:0 auto;padding:0;background:#000}
+.videoBox video{position:absolute;inset:0;width:100%!important;height:100%!important;aspect-ratio:auto!important;max-height:none!important;object-fit:cover}
+.videoBox.pseudoFull{aspect-ratio:auto;max-width:none}
+.videoBox.pseudoFull video{object-fit:contain}
+@media(max-width:700px){.videoBox{width:min(100%,calc(78dvh*9/16));max-width:520px}}
 </style></head><body>
 <div class="topbar"><div class="wrap"><span>Morning delivery 6–8 AM · Order by 10 PM for tomorrow</span><span>Farmhouse Phase 8 Islamabad</span></div></div>
 <header><div class="wrap headerMain"><a class="brand" href="#top"><span class="mark">A</span><span class="brandText">Ameer Hamza Dairy Farm</span></a><nav class="nav"><a href="#categories">Categories</a><a href="#products">Fresh Milk</a><a href="#plans">Milk Plans</a><a href="#quality">Quality</a><a href="#delivery">Delivery</a><a href="#faq">FAQ</a></nav><div class="headerActions"><a class="phone" href="tel:+923315045383">0331 5045383</a><a class="btn gold" href="#enquiry">Start delivery</a></div></div><div class="catbar"><div class="wrap"><a href="#products">Daily Packs</a><a href="#plans">Monthly Plans</a><a href="#products">Family Milk</a><a href="#bulk">Bulk Supply</a><a href="#quality">Quality Checked</a><a href="#areas">Delivery Areas</a></div></div></header>

@@ -1598,10 +1598,12 @@ if (typeof document !== "undefined") {
     els.forEach((el) => el.classList.add("reveal"));
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || !("IntersectionObserver" in window)) { els.forEach((el) => el.classList.add("in")); return; }
+    const viewportH = window.innerHeight || 600;
+    els.forEach((el) => { if (el.getBoundingClientRect().height > viewportH * 0.85) el.classList.add("in"); });
     if (revealObserver) revealObserver.disconnect();
     revealObserver = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); revealObserver.unobserve(en.target); } });
-    }, { threshold: 0.06, rootMargin: "0px 0px -3% 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px 8% 0px" });
     els.forEach((el) => revealObserver.observe(el));
   }
   function statusBadge(status) {

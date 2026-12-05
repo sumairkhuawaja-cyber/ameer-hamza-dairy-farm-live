@@ -259,7 +259,9 @@ select.view-as{max-width:170px}
 .confirm-box{background:#fff;border-radius:14px;padding:18px;max-width:400px;width:100%}
 .confirm-box h3{font-size:15.5px;margin-bottom:8px}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-.cal-cell{border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-size:12px;min-height:44px;background:#fff}
+.cal-cell{border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-size:12px;min-height:44px;background:#fff;cursor:pointer;font:inherit;color:inherit;width:100%}
+.cal-cell.selected{outline:2px solid var(--green);outline-offset:1px;box-shadow:0 6px 16px rgba(14,77,46,.12)}
+.cal-detail{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}
 .cal-cell small{display:block;font-size:10px;color:var(--muted)}
 .cal-cell.ok{background:var(--green-soft)} .cal-cell.bad{background:var(--red-bg)} .cal-cell.today{border-color:var(--amber);border-width:2px}
 .alert-list .rowline{align-items:flex-start}
@@ -1309,6 +1311,7 @@ if (typeof document !== "undefined") {
   let riderDay = DemoCore.todayKey();
   let mapStopId = null;
   let custHistFilter = "All";
+  let custCalDate = null;
   let routeSearch = "", reqSearch = "", invSearch = "", paySearch = "";
   let selectedInvoiceId = null;
   let paymentPrefillAmount = "";
@@ -1352,6 +1355,7 @@ if (typeof document !== "undefined") {
     if (work.mapStopId) mapStopId = work.mapStopId;
     if (work.riderDay) riderDay = work.riderDay;
     if (work.custHistFilter) custHistFilter = work.custHistFilter;
+    if (work.custCalDate) custCalDate = work.custCalDate;
     if (work.routeSlot) routeSlot = work.routeSlot;
     if (work.custSlot) custSlot = work.custSlot;
     if (work.custStatus) custStatus = work.custStatus;
@@ -1398,7 +1402,7 @@ if (typeof document !== "undefined") {
     persistUi();
   }
   function persistUi() {
-    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
+    const work = { username: session ? session.username : null, adminCat, riderCat, custCat, quickActionActive, trackingActionActive, selectedCustomerId, selectedProductId, selectedInvoiceId, mapStopId, riderDay, custHistFilter, custCalDate, routeSlot, custSlot, custStatus, custSearch, routeSearch, reqSearch, invSearch, paySearch, preservedScroll, preservedForms };
     sessionStorage.setItem(UI_KEY, JSON.stringify(work));
     if (session) localStorage.setItem(WORK_KEY, JSON.stringify(work));
   }
@@ -1474,7 +1478,7 @@ if (typeof document !== "undefined") {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   function resetToMainPages() {
-    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null;
+    adminCat = "dashboard"; riderCat = "today"; custCat = "home"; quickActionActive = null; trackingActionActive = null; custCalDate = null;
     drawerOpen = false; preservedScroll = { window: 0, phone: 0 }; preservedForms = {};
   }
   function endSession() {
@@ -2805,8 +2809,15 @@ if (typeof document !== "undefined") {
         const date = DemoCore.addDays(DemoCore.todayKey(), -back);
         calDays.push({ date, d: hist.find((x) => x.date === date) });
       }
+      const selectedCal = calDays.find((x) => x.date === custCalDate) || calDays[calDays.length - 1];
+      const selectedDelivery = selectedCal ? selectedCal.d : null;
+      const selectedWindow = selectedDelivery ? complaintWindow(selectedDelivery) : null;
+      const selectedComplaint = selectedDelivery ? state.complaints.find((x) => x.deliveryId === selectedDelivery.id && x.status === "Open") : null;
       return customerTrackingCard(c) + `<div class="mcard"><h3>Delivery calendar — last 14 days</h3>
-      <div class="cal-grid">${calDays.map(({ date, d }) => `<div class="cal-cell ${d ? (d.status === "delivered" ? "ok" : "bad") : ""} ${date === DemoCore.todayKey() ? "today" : ""}"><strong>${DemoCore.dateLabel(date).split(" ")[1]}</strong><small>${d ? (d.status === "delivered" ? d.litres + " L" : "Not home") : "—"}</small></div>`).join("")}</div>
+      <div class="cal-grid">${calDays.map(({ date, d }) => `<button type="button" class="cal-cell ${d ? (d.status === "delivered" ? "ok" : "bad") : ""} ${date === DemoCore.todayKey() ? "today" : ""} ${selectedCal && date === selectedCal.date ? "selected" : ""}" data-action="cust-cal-day" data-date="${date}" aria-pressed="${selectedCal && date === selectedCal.date ? "true" : "false"}"><strong>${DemoCore.dateLabel(date).split(" ")[1]}</strong><small>${d ? (d.status === "delivered" ? d.litres + " L" : "Not home") : "—"}</small></button>`).join("")}</div>
+      <div class="cal-detail" id="custCalDetail"><div class="panel-head"><h3 style="margin:0">${selectedCal ? DemoCore.dateLabel(selectedCal.date) : "Selected day"}</h3><span class="spacer"></span>${selectedDelivery ? statusBadge(selectedDelivery.status) : '<span class="badge grey">No record</span>'}</div>
+      ${selectedDelivery ? `<p class="muted" style="margin-top:6px">${selectedDelivery.litres} L · ${esc(selectedDelivery.time || "")} · ${M(selectedDelivery.charge)} · ${selectedComplaint ? "Complaint open" : selectedWindow.open ? "Complaint window open" : "Complaint window closed"}</p>${selectedComplaint ? '<span class="badge warn">Complaint open</span>' : selectedWindow.open ? `<button type="button" class="btn small ghost" data-action="cust-complaint" data-id="${selectedDelivery.id}">Complaint</button>` : '<span class="badge grey">Closed</span>'}` : `<p class="muted" style="margin-top:6px">${selectedCal && selectedCal.date === DemoCore.todayKey() ? "Today's delivery is not marked yet. Plan: " + DemoCore.effectiveLitres(c, DemoCore.todayKey()) + " L · " + c.slot + " delivery." : "No delivery recorded for this day."}</p>`}
+      </div>
       </div>
       <div class="mcard"><h3>Delivery note for rider</h3>
       <form id="custDeliveryNoteForm" style="display:grid;gap:8px"><textarea class="inp" name="deliveryNote" placeholder="e.g. Please ring the bell twice.">${esc(c.deliveryNote || "")}</textarea><button class="btn block" type="submit">Save delivery note</button></form>
@@ -3074,6 +3085,7 @@ if (typeof document !== "undefined") {
     "cust-status": (el) => { custStatus = el.dataset.status; render(); },
     "req-filter": (el) => { reqFilter = el.dataset.filter; render(); },
     "cust-hist-filter": (el) => { custHistFilter = el.dataset.filter; render(); },
+    "cust-cal-day": (el) => { custCalDate = el.dataset.date; render(); const panel = $("#custCalDetail"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "select-customer": (el) => { selectedCustomerId = el.dataset.id; render(); const panel = $("#customerDetailPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
     "clear-customer": () => { selectedCustomerId = null; render(); },
     "clear-customer-filters": () => { custSearch = ""; custSlot = "All"; custStatus = "All"; render(); },

@@ -10,6 +10,10 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(31,122,77,.14)
 /* Brand name one line */
 .brand,.brandName,.logo,.siteName,.appBrand,.farmName{white-space:nowrap}
 .brand *,.brandName *,.logo *,.siteName *{white-space:nowrap}
+
+/* Phone responsiveness fix */
+html,body{max-width:100%;overflow-x:hidden}img,video,canvas,svg{max-width:100%}.wrap,.main,.layout,.grid,.grid2,.productGrid,.plans,.heroGrid,.videoBox,.productCard,.plan,.card,.panel,.tableWrap,.compare{max-width:100%}.tableWrap,.compare{overflow-x:auto}.productModalCard{max-width:calc(100vw - 24px)}
+@media(max-width:700px){.brand{font-size:clamp(12px,3.8vw,16px)}.productModal{padding:10px}.productModalCard{width:calc(100vw - 20px)}.modalActions .btn{flex:1 1 auto;text-align:center}table{min-width:0}}
 </style></head><body>
 <section id="lock" class="lockScreen"><div class="lockCard"><div class="brand"><div class="mark">A</div><div><b>Ameer Hamza Dairy Farm</b><span>Customer App</span></div></div><h1>Welcome back</h1><p class="muted">Sign in to manage tomorrow’s milk, delivery location, and monthly bill.</p><label>Username<input value="ameerhamza.customer" readonly></label><label>Password<input id="pin" type="password" maxlength="128" placeholder="Letters, numbers, @, ! allowed"></label><div id="confirmWrap"><label>Confirm password<input id="confirm" type="password" maxlength="128" placeholder="Enter again"></label></div><button class="btn" onclick="unlock()">Sign in</button><p id="pinText" class="muted"></p><p id="err" class="muted"></p></div></section>
 <main id="app" class="phone" style="display:none"><header class="topbar"><div class="brand"><div class="mark">A</div><div><b>Ameer Hamza Dairy Farm</b><span>Customer App</span></div></div><button class="lockBtn" onclick="lockApp()">Lock</button></header><div class="content">

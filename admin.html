@@ -329,6 +329,9 @@ h1{font-size:18px} h3{font-size:14px}
 .map-label{paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round}
 .map-pin:focus{outline:none}
 .map-pin:focus path{stroke:#17251d}
+
+/* Filter labels */
+.filter-label{font-size:11px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
 </style>
 </head>
 <body>
@@ -1252,6 +1255,7 @@ if (typeof document !== "undefined") {
   let custSearch = "", custSlot = "All", custStatus = "All";
   let routeSlot = "All";
   let trackFilter = "All";
+  let trackRiderId = "All", trackCustomerId = null, trackCustSearch = "";
   let riderDay = DemoCore.todayKey();
   let mapStopId = null;
   let custHistFilter = "All";
@@ -1496,7 +1500,7 @@ if (typeof document !== "undefined") {
 
   /* ---------------- Admin ---------------- */
   const ADMIN_CATS = [
-    ["dashboard", "Dashboard"], ["monitoring", "Monitoring"], ["routes", "Routes"], ["customers", "Customers"],
+    ["dashboard", "Dashboard"], ["monitoring", "Monitoring"], ["tracking", "Tracking"], ["routes", "Routes"], ["customers", "Customers"],
     ["products", "Products & Plans"], ["approvals", "Approvals"], ["requests", "Requests"], ["billing", "Billing"], ["payments", "Payments"],
     ["stock", "Stock"], ["reports", "Reports"], ["backup", "Backup"], ["settings", "Settings"],
     ["rider-portal", "Rider Portal"], ["customer-portal", "Customer Portal"], ["profile", "Profile"],
@@ -1504,7 +1508,7 @@ if (typeof document !== "undefined") {
   function adminNavCounts() {
     const t = DemoCore.totals(state);
     const reviewCount = (state.selfServiceEvents || []).filter((e) => e.status === "Under review").length + (state.paymentProofs || []).filter((p) => p.status === "Pending").length;
-    return { approvals: t.pendingApprovals, requests: state.requests.filter((r) => r.status === "Pending").length, customers: t.customers, routes: state.route.stopIds.length, monitoring: reviewCount };
+    return { approvals: t.pendingApprovals, requests: state.requests.filter((r) => r.status === "Pending").length, customers: t.customers, routes: state.route.stopIds.length, tracking: t.pendingToday, monitoring: reviewCount };
   }
   function adminShell(body) {
     const counts = adminNavCounts();
@@ -1530,7 +1534,7 @@ if (typeof document !== "undefined") {
         ${body}
       </main>
       <nav class="admin-bottom-nav" aria-label="Admin shortcuts">
-        ${[["dashboard", "⌂", "Dashboard"], ["routes", "◎", "Routes"], ["requests", "✉", "Requests"], ["profile", "◉", "Profile"]].map(([id, ic, l]) => `<button type="button" class="${adminCat === id ? "active" : ""}" data-action="admin-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
+        ${[["dashboard", "⌂", "Dashboard"], ["tracking", "◎", "Tracking"], ["requests", "✉", "Requests"], ["profile", "◉", "Profile"]].map(([id, ic, l]) => `<button type="button" class="${adminCat === id ? "active" : ""}" data-action="admin-cat" data-cat="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}
       </nav>
     </div>${drawerOpen ? adminDrawer() : ""}`;
   }
@@ -1634,6 +1638,51 @@ if (typeof document !== "undefined") {
     ${state.audit.slice(0, 30).map((a) => `<div class="feed-item"><span class="feed-dot ${a.kind === "amber" ? "amber" : a.kind === "red" ? "red" : a.kind === "blue" ? "blue" : ""}"></span><div>${esc(a.text)}<div class="muted">${DemoCore.dateLabel(a.at)}${a.actor ? " · " + esc(a.actor) : ""}</div></div></div>`).join("")}
     </section>`;
   }
+
+  function adminTracking() {
+    const t = DemoCore.totals(state);
+    const routeRider = state.riders.find((r) => r.id === state.route.riderId) || state.riders[0];
+    const selectedRider = trackRiderId === "All" ? routeRider : (state.riders.find((r) => r.id === trackRiderId) || routeRider);
+    const stops = selectedRider && selectedRider.id === state.route.riderId ? state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean) : [];
+    const visibleStops = stops.filter((c) => !trackCustSearch || (c.name + " " + c.phone + " " + c.address + " " + c.area).toLowerCase().includes(trackCustSearch.toLowerCase()));
+    const sel = DemoCore.customerById(state, trackCustomerId) || DemoCore.customerById(state, mapStopId) || stops.find((c) => !state.todayMarks[c.id]) || stops[0];
+    const info = sel ? trackingInfo(sel) : null;
+    const bill = sel ? DemoCore.billFor(state, sel.id) : null;
+    const lastDelivery = sel ? state.deliveries.filter((d) => d.customerId === sel.id).slice(-1)[0] : null;
+    const openRequests = sel ? state.requests.filter((r) => r.fromRole === "customer" && r.fromId === sel.id && r.status === "Pending").length : 0;
+    const recent = (state.audit || []).filter((a) => /Delivered|NOT AT HOME|Route published|Route generated|Location approved/.test(a.text || "")).slice(0, 6);
+    return `<div class="stat-strip four">
+      <div class="stat"><span>Riders</span><strong>${state.riders.length}</strong><small>${state.riders.filter((r) => r.active).length} active</small></div>
+      <div class="stat"><span>Customers tracked</span><strong>${stops.length}</strong><small>On selected route</small></div>
+      <div class="stat"><span>Delivered</span><strong>${t.deliveredToday}</strong><small>${t.notHomeToday} not at home</small></div>
+      <div class="stat"><span>Pending</span><strong>${t.pendingToday}</strong><small>${state.route.finished ? "Route finished" : "Route in progress"}</small></div>
+    </div>
+    <section class="panel tracking-board">
+      <div class="panel-head"><h3>Admin live tracking</h3><span class="spacer"></span><span class="live-badge"><i></i>${state.route.finished ? "Route finished" : state.route.published ? "Live route" : "Draft route"}</span></div>
+      <div class="toolbar" style="margin-bottom:10px">
+        <div class="filter-chips" role="group" aria-label="Select rider"><span class="filter-label">Rider</span><button type="button" class="chip ${trackRiderId === "All" ? "active" : ""}" data-action="track-rider" data-id="All">All riders</button>${state.riders.map((r) => `<button type="button" class="chip ${trackRiderId === r.id ? "active" : ""}" data-action="track-rider" data-id="${r.id}">${esc(r.name)}</button>`).join("")}</div>
+        <input class="inp" id="trackCustSearch" placeholder="Search tracked customer…" value="${esc(trackCustSearch)}" aria-label="Search tracked customer">
+      </div>
+      ${stops.length ? `<div class="grid-2">
+        <div>${routeMapSvg(stops, sel ? sel.id : null)}
+          <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>Customer</th><th>Status</th><th class="num">Litres</th></tr></thead><tbody>
+          ${visibleStops.slice(0, 18).map((c) => { const m = state.todayMarks[c.id]; const idx = stops.indexOf(c) + 1; return `<tr class="clickable ${sel && sel.id === c.id ? "selected" : ""}" data-action="track-customer" data-id="${c.id}"><td>${idx}</td><td><strong>${esc(c.name)}</strong><div class="muted">${esc(c.address)}</div></td><td>${m ? statusBadge(m.status) : (info && info.next && info.next.id === c.id ? '<span class="badge warn">Next</span>' : '<span class="badge grey">Pending</span>')}</td><td class="num">${DemoCore.effectiveLitres(c, DemoCore.todayKey())} L</td></tr>`; }).join("")}
+          </tbody></table></div>
+        </div>
+        <div>
+          <div class="mcard"><h3>Rider being tracked</h3><dl class="kv"><dt>Rider</dt><dd>${esc(selectedRider ? selectedRider.name : "—")}</dd><dt>Phone</dt><dd>${esc(selectedRider ? selectedRider.phone : "—")}</dd><dt>Vehicle</dt><dd>${esc(selectedRider ? selectedRider.vehicle || "—" : "—")}</dd><dt>Route</dt><dd>${state.route.published ? "Published" : "Draft"} · ${stops.length} stops</dd><dt>Stock</dt><dd>Issued ${t.stockIssued || 0} L · Delivered ${t.stockDelivered || 0} L · Returned ${t.stockReturned || 0} L</dd></dl></div>
+          ${sel ? `<div class="mcard" style="margin-top:10px"><h3>Stop ${stops.indexOf(sel) + 1} · ${esc(sel.name)}</h3><p class="muted">${esc(sel.address)} · ${esc(sel.phone)}</p>
+            <div class="mini-stats"><div class="mini-stat"><span>Status</span><strong>${info.status}</strong></div><div class="mini-stat"><span>ETA</span><strong>${info.mark ? "Done" : info.eta + " min"}</strong></div><div class="mini-stat"><span>Outstanding</span><strong>${M(bill.outstanding)}</strong></div></div>
+            ${trackingTimeline(sel)}
+            <dl class="kv"><dt>Plan</dt><dd>${sel.litres} L · ${esc(sel.slot)}</dd><dt>Today</dt><dd>${info.mark ? (info.mark.status === "delivered" ? "Delivered · " + M(info.mark.charge) : "Not at home · Rs 0") : "Pending"}</dd><dt>Last delivery</dt><dd>${lastDelivery ? DemoCore.dateLabel(lastDelivery.date) + " · " + lastDelivery.litres + " L" : "No record"}</dd><dt>Open requests</dt><dd>${openRequests}</dd><dt>Location</dt><dd>${state.pendingLocations.some((l) => l.customerId === sel.id && l.status === "PendingApproval") ? "Approval pending" : "Approved"}</dd></dl>
+            <div class="stop-actions"><button type="button" class="btn small" data-action="goto-customer" data-id="${sel.id}">Open full customer</button><a class="btn small ghost" href="tel:${esc(sel.phone.replace(/[^0-9+]/g, ""))}">Call</a><a class="btn small ghost" target="_blank" rel="noopener" href="${DemoCore.whatsappLink("Assalam-o-Alaikum " + sel.name + ", this is Ameer Hamza Dairy Farm.")}">WhatsApp</a><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sel.address)}">Directions</a></div>
+          </div>` : ""}
+          <h3 style="margin:12px 0 6px">Recent tracking updates</h3>
+          ${recent.length ? recent.map((a) => `<div class="feed-item"><span class="feed-dot"></span><div><strong>${esc(a.text)}</strong><div class="muted">${DemoCore.dateLabel(a.at)} · ${esc(a.actor || "System")}</div></div></div>`).join("") : '<p class="muted">Tracking updates will appear as riders mark stops.</p>'}
+        </div>
+      </div>` : '<p class="muted">No route is assigned to this rider yet. Generate and publish a route from Routes, then tracking will appear here.</p>'}
+    </section>`;
+  }
   function adminRoutes() {
     const t = DemoCore.totals(state);
     const stops = state.route.stopIds.map((id) => DemoCore.customerById(state, id)).filter(Boolean)
@@ -1718,18 +1767,18 @@ if (typeof document !== "undefined") {
   function adminCustomers() {
     const rows = filteredCustomers();
     const sel = DemoCore.customerById(state, selectedCustomerId);
-    return `
+    return `${sel ? customerDetail(sel) : ""}
     <section class="panel">
       <div class="panel-head"><h3>Customers (${rows.length})</h3><span class="spacer"></span>
-      <div class="filter-chips">${["All", "Day", "Evening"].map((s) => `<button type="button" class="chip ${custSlot === s ? "active" : ""}" data-action="cust-slot" data-slot="${s}">${s}</button>`).join("")}</div>
-      <div class="filter-chips">${["All", "Outstanding", "Paid", "Paused"].map((s) => `<button type="button" class="chip ${custStatus === s ? "active" : ""}" data-action="cust-status" data-status="${s}">${s}</button>`).join("")}</div>
-      <button class="btn small ghost" data-action="csv-customers">Export CSV</button><button class="btn small ghost" data-action="print-customers">Print list</button></div>
+      <div class="filter-chips" role="group" aria-label="Filter by delivery time"><span class="filter-label">Time</span>${[["All", "All times"], ["Day", "Day"], ["Evening", "Evening"]].map(([s, label]) => `<button type="button" class="chip ${custSlot === s ? "active" : ""}" data-action="cust-slot" data-slot="${s}">${label}</button>`).join("")}</div>
+      <div class="filter-chips" role="group" aria-label="Filter by balance status"><span class="filter-label">Balance</span>${[["All", "All balances"], ["Outstanding", "Outstanding"], ["Paid", "Paid"], ["Paused", "Paused"]].map(([s, label]) => `<button type="button" class="chip ${custStatus === s ? "active" : ""}" data-action="cust-status" data-status="${s}">${label}</button>`).join("")}</div>
+      <button class="btn small ghost" data-action="clear-customer-filters">Clear filters</button><button class="btn small ghost" data-action="csv-customers">Export CSV</button><button class="btn small ghost" data-action="print-customers">Print list</button></div>
+      <p class="muted" style="margin:0 0 10px">Time filter chooses Day/Evening. Balance filter chooses Outstanding/Paid/Paused. Clear filters turns both off and clears search.</p>
       <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Area</th><th>Plan</th><th class="num">Bill</th><th class="num">Paid</th><th class="num">Outstanding</th><th></th></tr></thead><tbody>
       ${rows.slice(0, 40).map((c) => { const b = DemoCore.billFor(state, c.id); return `<tr class="clickable ${sel && sel.id === c.id ? "selected" : ""}" data-action="select-customer" data-id="${c.id}"><td><strong>${esc(c.name)}</strong><div class="muted">${esc(c.address)}</div></td><td>${esc(c.phone)}</td><td>${esc(c.area)}</td><td>${c.litres} L · ${esc(c.slot)}</td><td class="num">${M(b.total)}</td><td class="num">${M(b.paid)}</td><td class="num">${M(b.outstanding)}</td><td><button class="btn small ghost" data-action="select-customer" data-id="${c.id}">View</button></td></tr>`; }).join("")}
       </tbody></table></div>
       ${rows.length > 40 ? '<p class="muted" style="margin-top:8px">Showing first 40 matches. Use search to narrow the list.</p>' : ""}
     </section>
-    ${sel ? customerDetail(sel) : ""}
     <section class="panel"><h3 style="margin-bottom:10px">Add customer</h3>
       <form id="addCustomerForm" class="form-grid">
         <label class="f">Customer name<input name="name" required placeholder="e.g. Ahmed Raza"></label>
@@ -1763,9 +1812,9 @@ if (typeof document !== "undefined") {
     const b = DemoCore.billFor(state, c.id);
     const pays = state.payments.filter((p) => p.customerId === c.id);
     const hist = state.deliveries.filter((d) => d.customerId === c.id).slice(-7).reverse();
-    return `<section class="panel"><div class="panel-head"><h3>${esc(c.name)}</h3><span class="badge ${c.active ? "ok" : "grey"}">${c.active ? "Active" : "Paused"}</span><span class="spacer"></span>
+    return `<section class="panel" id="customerDetailPanel"><div class="panel-head"><h3>${esc(c.name)}</h3><span class="badge ${c.active ? "ok" : "grey"}">${c.active ? "Active" : "Paused"}</span><span class="spacer"></span>
       <a class="btn small ghost" target="_blank" rel="noopener" href="${DemoCore.whatsappLink("Assalam-o-Alaikum " + c.name + ", this is Ameer Hamza Dairy Farm.")}">WhatsApp customer</a>
-      <button class="btn small ghost" data-action="toggle-customer-active" data-id="${c.id}">${c.active ? "Pause plan" : "Resume plan"}</button></div>
+      <button class="btn small ghost" data-action="toggle-customer-active" data-id="${c.id}">${c.active ? "Pause plan" : "Resume plan"}</button><button class="btn small ghost" data-action="clear-customer">Close</button></div>
     <div class="detail-grid">
       <div>
         <dl class="kv"><dt>Phone</dt><dd>${esc(c.phone)}</dd><dt>Address</dt><dd>${esc(c.address)}</dd><dt>Map pin</dt><dd>${state.pendingLocations.some((l) => l.customerId === c.id && l.status === "PendingApproval") ? "Address change awaiting approval" : "Approved location on route"}</dd><dt>Plan</dt><dd>${c.litres} L daily · ${esc(c.slot)}</dd><dt>Delivery note</dt><dd>${esc(c.deliveryNote || "—")}</dd><dt>Scheduled change</dt><dd>${c.pendingPlan ? c.pendingPlan.litres + " L · " + esc(c.pendingPlan.slot) + " from " + DemoCore.dateLabel(c.pendingPlan.fromDate) : c.extraMilk ? "+" + c.extraMilk.litres + " L extra on " + DemoCore.dateLabel(c.extraMilk.date) : c.skipNext ? "Skipping " + DemoCore.dateLabel(c.skipDate || DemoCore.addDays(DemoCore.todayKey(), 1)) : c.pauseFrom ? "Paused " + DemoCore.dateLabel(c.pauseFrom) + " to " + DemoCore.dateLabel(c.pauseTo) : "None"}</dd><dt>Customer since</dt><dd>${DemoCore.dateLabel(c.joined)}</dd><dt>Current bill</dt><dd>${M(b.total)} (${b.litres} L delivered, ${b.notHome} not at home)</dd><dt>Outstanding</dt><dd>${M(b.outstanding)}</dd></dl>
@@ -2157,7 +2206,7 @@ if (typeof document !== "undefined") {
     </section>`;
   }
   function renderAdmin() {
-    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, routes: adminRoutes, customers: adminCustomers, products: adminProducts, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal, profile: adminProfile };
+    const bodies = { dashboard: adminDashboard, monitoring: adminMonitoring, tracking: adminTracking, routes: adminRoutes, customers: adminCustomers, products: adminProducts, approvals: adminApprovals, requests: adminRequests, billing: adminBilling, payments: adminPayments, stock: adminStock, reports: adminReports, backup: adminBackup, settings: adminSettings, "rider-portal": adminRiderPortal, "customer-portal": adminCustomerPortal, profile: adminProfile };
     $("#app").innerHTML = adminShell(bodies[adminCat]());
   }
 
@@ -2765,7 +2814,7 @@ if (typeof document !== "undefined") {
         render(); toast(csvPreview.valid.length + " valid CSV row(s) ready.");
       } catch { toast("Could not read that CSV file."); }
     });
-    [["routeSearch", (v) => { routeSearch = v; }], ["invSearch", (v) => { invSearch = v; }], ["reqSearch", (v) => { reqSearch = v; }], ["paySearch", (v) => { paySearch = v; }]].forEach(([id, setter]) => {
+    [["routeSearch", (v) => { routeSearch = v; }], ["trackCustSearch", (v) => { trackCustSearch = v; }], ["invSearch", (v) => { invSearch = v; }], ["reqSearch", (v) => { reqSearch = v; }], ["paySearch", (v) => { paySearch = v; }]].forEach(([id, setter]) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener("input", (e) => { setter(e.target.value); render(); const n = document.getElementById(id); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
     });
@@ -2826,7 +2875,11 @@ if (typeof document !== "undefined") {
     "cust-status": (el) => { custStatus = el.dataset.status; render(); },
     "req-filter": (el) => { reqFilter = el.dataset.filter; render(); },
     "cust-hist-filter": (el) => { custHistFilter = el.dataset.filter; render(); },
-    "select-customer": (el) => { selectedCustomerId = el.dataset.id; render(); },
+    "select-customer": (el) => { selectedCustomerId = el.dataset.id; render(); const panel = $("#customerDetailPanel"); if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    "clear-customer": () => { selectedCustomerId = null; render(); },
+    "clear-customer-filters": () => { custSearch = ""; custSlot = "All"; custStatus = "All"; render(); },
+    "track-rider": (el) => { trackRiderId = el.dataset.id; render(); },
+    "track-customer": (el) => { trackCustomerId = el.dataset.id; mapStopId = el.dataset.id; render(); },
     "toggle-customer-active": (el) => { const c = DemoCore.customerById(state, el.dataset.id); DemoCore.editCustomer(state, el.dataset.id, { active: !c.active }); save(); render(); toast(c.active ? "Plan paused for " + c.name + "." : "Plan resumed for " + c.name + "."); },
     "select-product": (el) => { selectedProductId = el.dataset.id; render(); const f = $("#productForm input[name='name']"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } },
     "clear-product": () => { selectedProductId = null; render(); },
